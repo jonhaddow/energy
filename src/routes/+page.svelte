@@ -4,7 +4,7 @@
 	import { MONTHS, daysInMonth, formatDay } from '#lib/dates.ts';
 	import { formatHalfHours, formatPence, formatPounds, formatPercent } from '#lib/format.ts';
 	import { verdict, type Use } from '#lib/home.ts';
-	import { FUELS } from '#lib/fuels.ts';
+	import { FUELS, byFuel, type ByFuel } from '#lib/fuels.ts';
 
 	let { data }: PageProps = $props();
 
@@ -54,7 +54,7 @@
 	const on = $derived(onMonths.find((m) => m.month === pickedOn) ?? onMonths.at(-1));
 	const watts = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 0 });
 
-	const fuelCosts = (fuels: Record<'electricity' | 'gas', number | null>) =>
+	const fuelCosts = (fuels: ByFuel<number | null>) =>
 		FUELS.filter((f) => fuels[f] !== null)
 			.map((f) => `${names[f]} ${formatPence(fuels[f]!)}`)
 			.join(' · ');
@@ -119,7 +119,7 @@
 			</section>{/if}
 
 		{@const l = h.latest}
-		{#if l && l.fuels.electricity !== null}
+		{#if l}
 			<a class="card latest" href="/now?day={l.day}">
 				<h2>{l.day === data.today ? 'Today' : formatDay(l.day)} so far</h2>
 				<div class="row">
@@ -146,10 +146,7 @@
 					{/if}
 				</div>
 				<p class="muted small">
-					{fuelCosts({
-						electricity: y.fuels.electricity?.pence ?? null,
-						gas: y.fuels.gas?.pence ?? null
-					})}
+					{fuelCosts(byFuel((f) => y.fuels[f]?.pence ?? null))}
 				</p>
 				{#if y.missing > 0}
 					<p class="small over">

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { dayOf, ukHour } from './dates.ts';
+import { dayOf, halfHoursIn, ukHour } from './dates.ts';
+import { formatHalfHours } from './format.ts';
 import { dayUse, type HalfHour } from './day.ts';
 
 const at = (iso: string) => Date.parse(iso) / 1000;
@@ -25,6 +26,24 @@ function days(from: string, n: number, wh: (i: number) => number): HalfHour[] {
 		return { start, day: dayOf(start), wh: wh(i) };
 	});
 }
+
+describe('halfHoursIn', () => {
+	it('has 46 when the clocks go forward and 50 when they go back', () => {
+		expect(halfHoursIn('2026-03-29')).toBe(46);
+		expect(halfHoursIn('2026-03-28')).toBe(48);
+		expect(halfHoursIn('2026-10-25')).toBe(50);
+		expect(halfHoursIn('2026-10-26')).toBe(48);
+	});
+});
+
+describe('formatHalfHours', () => {
+	it('says hours', () => {
+		expect(formatHalfHours(1)).toBe('half an hour');
+		expect(formatHalfHours(2)).toBe('1 hour');
+		expect(formatHalfHours(3)).toBe('1.5 hours');
+		expect(formatHalfHours(48)).toBe('24 hours');
+	});
+});
 
 describe('dayUse', () => {
 	it('leaves a day with a gap out of the typical electricity day', () => {

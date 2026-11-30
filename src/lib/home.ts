@@ -155,15 +155,14 @@ export function home(input: HomeInput) {
 	}));
 
 	// The newest day so far, with the standing charge for the hours in.
-	const soFar =
-		latest &&
-		byFuel((f) =>
-			has(f, latest.day)
-				? pence(f, latest.day, days[f].get(latest.day) ?? 0, latest.upTo / 24)
-				: null
+	let newest = null;
+	if (latest && has('electricity', latest.day)) {
+		const { day, upTo } = latest;
+		const fuels = byFuel((f) =>
+			has(f, day) ? pence(f, day, days[f].get(day) ?? 0, upTo / 24) : null
 		);
-	const newest = latest &&
-		soFar && { ...latest, fuels: soFar, pence: FUELS.reduce((s, f) => s + (soFar[f] ?? 0), 0) };
+		newest = { day, upTo, fuels, pence: FUELS.reduce((s, f) => s + (fuels[f] ?? 0), 0) };
+	}
 
 	// The 12 months to this one, each with the same fuels a year before.
 	const monthOf = (fuel: Fuel, m: string) => months[fuel].find((u) => u.month === m);

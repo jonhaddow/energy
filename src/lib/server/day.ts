@@ -6,7 +6,7 @@ import { addDays, dayOf, ukHour } from '../dates.ts';
 /**
  * A fuel's newest day with readings, and its newest whole day (YYYY-MM-DD).
  * Bright's readings come a day or so late, so the newest day is often only
- * partly in: it's whole once it reaches its last hour. Gas is often really 0
+ * partly in: it's whole once it reaches its last half hour. Gas is often really 0
  * late in the evening, so for gas electricity past the end of the day also
  * counts (Bright usually gets both fuels together).
  */
@@ -15,11 +15,13 @@ export function lastWholeDay(ranges: Map<Fuel, { first: number; last: number }>,
 	if (!range) return null;
 	const last = dayOf(range.last);
 	const elec = ranges.get('electricity')?.last;
+	// 23:30 (UK offsets are whole hours, so :30 in UTC too).
+	const isLast = (t: number) => ukHour(t) === 23 && t % 3600 === 1800;
 	const whole =
-		ukHour(range.last) === 23 ||
+		isLast(range.last) ||
 		(fuel === 'gas' &&
 			elec !== undefined &&
-			(dayOf(elec) > last || (dayOf(elec) === last && ukHour(elec) === 23)));
+			(dayOf(elec) > last || (dayOf(elec) === last && isLast(elec))));
 	return { last, lastWhole: whole ? last : addDays(last, -1), whole };
 }
 
