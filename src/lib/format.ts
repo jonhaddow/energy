@@ -25,3 +25,7 @@ export const formatPounds = (pence: number) => pounds.format(pence / 100);
 
 /** "12%" (no sign: the words around it say which way). */
 export const formatPercent = (fraction: number) => percent.format(Math.abs(fraction));
+
+/** "half an hour", "1 hour", "3.5 hours" for a number of half hours. */
+export const formatHalfHours = (n: number) =>
+	n === 1 ? 'half an hour' : n === 2 ? '1 hour' : `${tenths.format(n / 2).replace('.0', '')} hours`;

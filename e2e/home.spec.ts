@@ -28,8 +28,36 @@ test('shows yesterday, and taps through to its hours', async ({ page }) => {
 
 test('shows a month from the chart', async ({ page }) => {
 	await open(page, '/');
-	const caption = page.locator('.caption');
+	const caption = page.locator('.months .caption');
 	await expect(caption).toContainText('January 2026 £218');
 	await page.getByRole('button', { name: 'March 2025' }).click();
 	await expect(caption).toContainText('March 2025');
+});
+
+test('shows the newest day so far, and taps through to it', async ({ page }) => {
+	await open(page, '/');
+	const day = page.locator('.latest');
+	await expect(day).toContainText('Fri 16 Jan so far');
+	await expect(day).toContainText('readings up to 06:00');
+	// 3 kWh × 24.86p + 18 × 6p, and a quarter of each standing charge.
+	await expect(day).toContainText('£2.03');
+	await day.click();
+	await expect(page.getByRole('heading', { name: 'Fri 16 Jan' })).toBeVisible();
+});
+
+test('marks days with readings missing', async ({ page }) => {
+	await open(page, '/');
+	await expect(page.getByText('Readings missing')).toBeVisible();
+	await page.getByRole('link', { name: 'Sat 20 Dec, readings missing' }).click();
+	await expect(page.getByText('Bright is missing 1 hour of readings')).toBeVisible();
+});
+
+test('shows always-on power', async ({ page }) => {
+	await open(page, '/');
+	const card = page.locator('.always-on');
+	// The lowest half hour is 0.25 kWh: 500 W, 4,383 kWh a year at 24.86p.
+	await expect(card).toContainText('January 2026 so far 500 W');
+	await expect(card).toContainText('about £1,090 a year');
+	await page.getByRole('button', { name: 'December 2025, 500 W' }).click();
+	await expect(card).toContainText('December 2025 500 W');
 });

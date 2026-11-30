@@ -27,6 +27,16 @@ function days(from: string, n: number, wh: (i: number) => number): HalfHour[] {
 }
 
 describe('dayUse', () => {
+	it('leaves a day with a gap out of the typical electricity day', () => {
+		const rows = [
+			...days('2026-01-01', 1, () => 250),
+			...days('2026-01-02', 1, (i) => (i < 2 ? 0 : 250)),
+			...days('2026-01-03', 1, () => 250)
+		];
+		expect(dayUse(rows, '2026-01-03').typicalDays).toBe(2);
+		expect(dayUse(rows, '2026-01-03', true).typicalDays).toBe(1);
+	});
+
 	it('sums hours and averages the whole days before', () => {
 		const rows = [
 			...days('2026-01-01', 2, () => 250),

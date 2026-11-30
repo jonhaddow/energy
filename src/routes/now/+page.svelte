@@ -3,7 +3,7 @@
 	import DayChart from '#lib/components/DayChart.svelte';
 	import DaysChart from '#lib/components/DaysChart.svelte';
 	import { addDays, formatDay } from '#lib/dates.ts';
-	import { formatPence, formatPercent, formatSmallKwh } from '#lib/format.ts';
+	import { formatHalfHours, formatPence, formatPercent, formatSmallKwh } from '#lib/format.ts';
 
 	let { data }: PageProps = $props();
 
@@ -73,6 +73,11 @@
 			{#if u.pence !== null}
 				<p class="muted small">
 					{formatPence(u.pence)}, with the {formatPence(u.standingPence!)} standing charge
+				</p>
+			{/if}
+			{#if u.missing > 0}
+				<p class="small over">
+					Bright is missing {formatHalfHours(u.missing)} of readings, so this is low.
 				</p>
 			{/if}
 		</section>

@@ -1,6 +1,6 @@
 import { dayTotals, halfHours, lastWholeDay, readingRange } from '#lib/server/day.ts';
 import { allTariffs } from '#lib/server/tariffs.ts';
-import { addDays, dayOf, ukHour } from '#lib/dates.ts';
+import { addDays, dayOf, halfHoursIn, ukHour } from '#lib/dates.ts';
 import { dayUse } from '#lib/day.ts';
 import { unusual, weekSoFar, type DayTotal } from '#lib/days.ts';
 import type { PageServerLoad } from './$types';
@@ -42,14 +42,22 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 		return { day: d, kwh, pence: dayPence(d, kwh) };
 	});
 	const bars = days.slice(-BARS);
-	const use = dayUse(rows, day);
+	const use = dayUse(rows, day, fuel === 'electricity');
+	const upTo = day === last && !lastIsWhole ? ukHour(range.last) : null;
+	// Electricity is never really 0 for half an hour, so its 0s are gaps in Bright's
+	// readings. Gas can be, so its gaps can't be told apart.
+	const missing =
+		fuel === 'electricity' && upTo === null
+			? halfHoursIn(day) - rows.filter((r) => r.day === day && r.wh > 0).length
+			: 0;
 	return {
 		fuel,
 		use: {
 			day,
 			today: dayOf(Math.floor(Date.now() / 1000)),
 			/** Only partly in: readings up to this UK hour. */
-			upTo: day === last && !lastIsWhole ? ukHour(range.last) : null,
+			upTo,
+			missing,
 			before: day > first ? addDays(day, -1) : null,
 			after: day < last ? addDays(day, 1) : null,
 			...use,

@@ -1,4 +1,4 @@
-import { and, between, eq, gt, max, min, sum } from 'drizzle-orm';
+import { and, between, eq, gt, max, min, sql, sum } from 'drizzle-orm';
 import { reading, type Fuel } from './db/schema.ts';
 import type { DB } from './db/index.ts';
 import { addDays, dayOf, ukHour } from '../dates.ts';
@@ -33,10 +33,19 @@ export async function readingRange(db: DB) {
 	return new Map(rows.map((r) => [r.fuel, { first: r.first!, last: r.last! }]));
 }
 
-/** A fuel's use day by day from `from` to `to` (YYYY-MM-DD), in watt hours. */
+/**
+ * A fuel's use day by day from `from` to `to` (YYYY-MM-DD), in watt hours, with
+ * how many half hours have a real reading (Bright stores a missing one as 0)
+ * and the smallest of those.
+ */
 export const dayTotals = (db: DB, fuel: Fuel, from: string, to: string) =>
 	db
-		.select({ day: reading.day, wh: sum(reading.wh).mapWith(Number) })
+		.select({
+			day: reading.day,
+			wh: sum(reading.wh).mapWith(Number),
+			real: sql<number>`sum(${reading.wh} > 0)`.mapWith(Number),
+			lowWh: sql<number | null>`min(nullif(${reading.wh}, 0))`
+		})
 		.from(reading)
 		.where(and(eq(reading.fuel, fuel), between(reading.day, from, to)))
 		.groupBy(reading.day);
