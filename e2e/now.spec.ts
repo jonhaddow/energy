@@ -6,8 +6,8 @@ test('shows the newest day hour by hour, against a typical day', async ({ page }
 	await page.locator('.yesterday').click();
 	await expect(page.getByRole('heading', { name: 'Thu 15 Jan' })).toBeVisible();
 	await expect(page.getByText('15.0 kWh', { exact: true })).toBeVisible();
-	// The typical day includes a quiet New Year's Day.
-	await expect(page.getByText('29% more than a typical day (11.7 kWh)')).toBeVisible();
+	// The typical day includes a quiet New Year's Day, but not 20 Dec, with readings missing.
+	await expect(page.getByText('29% more than a typical day (11.6 kWh)')).toBeVisible();
 	// The busiest hour in the caption.
 	await expect(page.locator('figcaption')).toHaveText('18:00–19:00 1.5 kWh typical 0.5 kWh');
 	await page.getByRole('link', { name: 'Day before' }).click();

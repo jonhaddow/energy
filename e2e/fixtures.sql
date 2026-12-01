@@ -21,13 +21,14 @@ INSERT INTO month_history (fuel, month, kwh, cost_pence)
 	SELECT 'electricity', printf('2025-%02d', n), 150, NULL FROM m WHERE n >= 4
 	UNION ALL SELECT 'gas', printf('2025-%02d', n), 500, NULL FROM m;
 -- Five weeks of electricity readings, 12 Dec 2025 – 15 Jan 2026 (GMT, so UTC
--- days): 0.25 kWh a half hour, but 1 Jan has 0.05 (unusually low) and 15 Jan
--- has 0.75 from 18:00 to 21:00.
+-- days): 0.25 kWh a half hour, but 1 Jan has 0.05 (unusually low), 15 Jan
+-- has 0.75 from 18:00 to 21:00, and Bright is missing 01:00 to 02:00 on 20 Dec.
 INSERT INTO reading (fuel, start, day, wh)
 	WITH RECURSIVE h(n) AS (SELECT 0 UNION ALL SELECT n + 1 FROM h WHERE n < 35 * 48 - 1)
 	SELECT 'electricity', 1765497600 + n * 1800, date(1765497600 + n * 1800, 'unixepoch'),
 		CASE
 			WHEN n / 48 = 20 THEN 50
+			WHEN n / 48 = 8 AND n % 48 IN (2, 3) THEN 0
 			WHEN n >= 34 * 48 + 36 AND n < 34 * 48 + 42 THEN 750
 			ELSE 250
 		END FROM h;
@@ -35,3 +36,8 @@ INSERT INTO reading (fuel, start, day, wh)
 INSERT INTO reading (fuel, start, day, wh)
 	WITH RECURSIVE h(n) AS (SELECT 0 UNION ALL SELECT n + 1 FROM h WHERE n < 35 * 48 - 1)
 	SELECT 'gas', 1765497600 + n * 1800, date(1765497600 + n * 1800, 'unixepoch'), 1500 FROM h;
+-- Fri 16 Jan so far: both fuels to 06:00.
+INSERT INTO reading (fuel, start, day, wh)
+	WITH RECURSIVE h(n) AS (SELECT 0 UNION ALL SELECT n + 1 FROM h WHERE n < 11)
+	SELECT 'electricity', 1768521600 + n * 1800, '2026-01-16', 250 FROM h
+	UNION ALL SELECT 'gas', 1768521600 + n * 1800, '2026-01-16', 1500 FROM h;

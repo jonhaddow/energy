@@ -10,6 +10,8 @@
 		lastYear?: number | null;
 		/** Not whole yet: drawn paler. */
 		partial?: boolean;
+		/** Readings missing: a dot under the bar. */
+		missing?: boolean;
 		/** The bar taps through to this. */
 		href?: string;
 		/** For screen readers. */
@@ -59,6 +61,7 @@
 					y2={H - h(b.lastYear)}
 				/>
 			{/if}
+			{#if b.missing}<circle class="missing" cx={x + step / 2} cy={H + 5} r="2.5" />{/if}
 		{/snippet}
 		{#if b.href}
 			<a href={b.href} aria-label={b.name}>{@render body()}</a>
@@ -106,6 +109,9 @@
 	}
 	.partial {
 		opacity: 0.5;
+	}
+	.missing {
+		fill: var(--over);
 	}
 	.last {
 		stroke: var(--ink);

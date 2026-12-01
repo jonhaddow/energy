@@ -1,5 +1,5 @@
 // A day's use hour by hour, against a typical day.
-import { ukHour } from './dates.ts';
+import { halfHoursIn, ukHour } from './dates.ts';
 
 export type HalfHour = { start: number; day: string; wh: number };
 
@@ -18,13 +18,18 @@ function byHour(rows: HalfHour[]) {
 /**
  * `day` hour by hour, and a typical day: the average of the whole days before it
  * in `rows`. Bright stores a missing reading as 0, so a day with none above 0
- * isn't whole either.
+ * isn't whole either; with `zeroIsMissing` (electricity, never really 0), nor is
+ * a day with any 0.
  */
-export function dayUse(rows: HalfHour[], day: string) {
+export function dayUse(rows: HalfHour[], day: string, zeroIsMissing = false) {
 	const days = Map.groupBy(rows, (r) => r.day);
 	const hours = byHour(days.get(day) ?? []);
+	const isWhole = (d: string, rs: HalfHour[]) =>
+		zeroIsMissing
+			? rs.filter((r) => r.wh > 0).length === halfHoursIn(d)
+			: rs.length >= WHOLE_DAY && rs.some((r) => r.wh > 0);
 	const whole = [...days]
-		.filter(([d, rs]) => d < day && rs.length >= WHOLE_DAY && rs.some((r) => r.wh > 0))
+		.filter(([d, rs]) => d < day && isWhole(d, rs))
 		.map(([, rs]) => byHour(rs));
 	const typical = whole.length
 		? hours.map((_, h) => whole.reduce((sum, w) => sum + w[h], 0) / whole.length)

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { daysBetween, home, verdict, type HomeInput } from './home.ts';
 import type { MonthUse } from './usage.ts';
+import { halfHoursIn } from './dates.ts';
 
 // 10p a kWh and 50p a day for electricity, 5p and 30p for gas.
 const prices = {
@@ -16,6 +17,10 @@ const month = (m: string, kwh: number, pence: number, partial = false): MonthUse
 	partial
 });
 
+/** Every half hour read, the lowest 50 Wh (100 W). */
+const allHalves = (from: string, to: string, lowWh = 50) =>
+	new Map(daysBetween(from, to).map((d) => [d, { real: halfHoursIn(d), lowWh }]));
+
 /** Readings every day from 1 Oct 2025 to 10 Nov 2026: 10 kWh of electricity, 20 of gas. */
 const input = (over: Partial<HomeInput> = {}): HomeInput => ({
 	lastWhole: '2026-11-10',
@@ -23,6 +28,8 @@ const input = (over: Partial<HomeInput> = {}): HomeInput => ({
 		electricity: everyDay('2025-10-01', '2026-11-10', 10),
 		gas: everyDay('2025-10-01', '2026-11-10', 20)
 	},
+	halves: allHalves('2025-10-01', '2026-11-10'),
+	latest: null,
 	gasFrom: '2025-10-01',
 	prices,
 	months: { electricity: [], gas: [] },
@@ -102,7 +109,58 @@ describe('home', () => {
 	it('has 30 bars to the newest whole day', () => {
 		const h = home(input());
 		expect(h.bars).toHaveLength(30);
-		expect(h.bars.at(-1)).toEqual({ day: '2026-11-10', electricity: 150, gas: 130 });
+		expect(h.bars.at(-1)).toEqual({
+			day: '2026-11-10',
+			electricity: 150,
+			gas: 130,
+			missing: false
+		});
+	});
+
+	it('marks days with half hours Bright is missing', () => {
+		const halves = allHalves('2025-10-01', '2026-11-10');
+		halves.set('2026-11-09', { real: 1, lowWh: 5 });
+		halves.set('2026-11-10', { real: 45, lowWh: 50 });
+		const h = home(input({ halves }));
+		expect(h.bars.at(-2)!.missing).toBe(true);
+		expect(h.bars.at(-3)!.missing).toBe(false);
+		expect(h.yesterday.missing).toBe(3);
+		// Its lowest half hour isn't counted for always-on.
+		expect(h.alwaysOn.at(-1)!.watts).toBe(100);
+	});
+
+	it('has the newest day so far, with the standing charge for its hours', () => {
+		const days = input().days;
+		days.electricity.set('2026-11-11', 2);
+		days.gas.set('2026-11-11', 4);
+		const h = home(input({ days, latest: { day: '2026-11-11', upTo: 6 } }));
+		// 2 kWh at 10p + a quarter of 50p; 4 kWh at 5p + a quarter of 30p.
+		expect(h.latest).toEqual({
+			day: '2026-11-11',
+			upTo: 6,
+			fuels: { electricity: 32.5, gas: 27.5 },
+			pence: 60
+		});
+		expect(home(input()).latest).toBeNull();
+	});
+
+	it("has each month's always-on power and its cost a year", () => {
+		const halves = allHalves('2025-10-01', '2026-11-10');
+		for (const [i, d] of daysBetween('2026-10-01', '2026-10-31').entries())
+			halves.set(d, { real: halfHoursIn(d), lowWh: i < 15 ? 40 : 60 });
+		const h = home(input({ halves }));
+		expect(h.alwaysOn).toHaveLength(12);
+		// The median day's lowest half hour: 60 Wh, so 120 W; 1,052 kWh a year at 10p.
+		expect(h.alwaysOn.at(-2)).toEqual({
+			month: '2026-10',
+			watts: 120,
+			partial: false,
+			yearPence: expect.closeTo(10519.2)
+		});
+		expect(h.alwaysOn.at(-1)).toMatchObject({ month: '2026-11', watts: 100, partial: true });
+		// Before the readings start, nothing.
+		expect(h.alwaysOn[0]).toMatchObject({ month: '2025-12', watts: 100 });
+		expect(home(input({ halves: new Map() })).alwaysOn[0].watts).toBeNull();
 	});
 
 	it('has the 12 months to this one, each against a whole month a year before', () => {

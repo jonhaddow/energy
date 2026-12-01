@@ -58,3 +58,12 @@ export function ukHour(unix: number) {
 	const local = unix + (bst ? 3600 : 0);
 	return Math.floor((local % 86_400) / 3600);
 }
+
+/** Half hours in a UK day: 46 when the clocks go forward, 50 when they go back. */
+export function halfHoursIn(day: string) {
+	const year = Number(day.slice(0, 4));
+	const noon = Date.parse(`${day}T12:00:00Z`) / 1000;
+	// The change is at 01:00 UTC, 11 hours before that day's noon.
+	const on = (change: number) => Math.abs(noon - change) < 43_200;
+	return on(clockChange(year, 2)) ? 46 : on(clockChange(year, 9)) ? 50 : 48;
+}

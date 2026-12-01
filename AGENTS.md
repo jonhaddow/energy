@@ -5,6 +5,7 @@ Household gas and electricity use, compared year on year. A PWA at https://energ
 ## Worth knowing
 
 - Bright (`glow.ts`) gives at most 10 days of half-hourly readings a request. The hourly sync fetches new readings, then backfills history 2 windows a run until a window is empty.
+- Bright stores a missing half hour as 0 (often whole days at a time). Electricity is never really 0, so its 0s are gaps (`halfHoursIn` gives 46/48/50 a day); gas can really be 0.
 - A month uses meter readings when they cover all of it, else the sheet history (`month_history`, loaded by `scripts/history.ts` from a CSV in `private/`).
 - Weather (heating degree days) is Open-Meteo.
 - The sheet history (`private/`) is household data: keep it out of git.

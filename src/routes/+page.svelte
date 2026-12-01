@@ -2,9 +2,9 @@
 	import type { PageProps } from './$types';
 	import StackedBars from '#lib/components/StackedBars.svelte';
 	import { MONTHS, daysInMonth, formatDay } from '#lib/dates.ts';
-	import { formatPence, formatPounds, formatPercent } from '#lib/format.ts';
+	import { formatHalfHours, formatPence, formatPounds, formatPercent } from '#lib/format.ts';
 	import { verdict, type Use } from '#lib/home.ts';
-	import { FUELS } from '#lib/fuels.ts';
+	import { FUELS, byFuel, type ByFuel } from '#lib/fuels.ts';
 
 	let { data }: PageProps = $props();
 
@@ -47,6 +47,17 @@
 	const month = $derived(
 		months.find((m) => m.month === picked) ?? months.findLast((m) => !m.partial) ?? months.at(-1)
 	);
+
+	// Always on, month by month: the newest to start with.
+	let pickedOn = $state<string>();
+	const onMonths = $derived(h?.alwaysOn.filter((m) => m.watts !== null) ?? []);
+	const on = $derived(onMonths.find((m) => m.month === pickedOn) ?? onMonths.at(-1));
+	const watts = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 0 });
+
+	const fuelCosts = (fuels: ByFuel<number | null>) =>
+		FUELS.filter((f) => fuels[f] !== null)
+			.map((f) => `${names[f]} ${formatPence(fuels[f]!)}`)
+			.join(' · ');
 </script>
 
 <svelte:head>
@@ -107,6 +118,18 @@
 				</div>
 			</section>{/if}
 
+		{@const l = h.latest}
+		{#if l}
+			<a class="card latest" href="/now?day={l.day}">
+				<h2>{l.day === data.today ? 'Today' : formatDay(l.day)} so far</h2>
+				<div class="row">
+					<p class="mid">{formatPence(l.pence)}</p>
+					<p class="muted">readings up to {String(l.upTo).padStart(2, '0')}:00</p>
+				</div>
+				<p class="muted small">{fuelCosts(l.fuels)}</p>
+			</a>
+		{/if}
+
 		{@const y = h.yesterday}
 		{#if y.pence !== null}
 			<a class="card yesterday" href="/now?day={y.day}">
@@ -123,10 +146,13 @@
 					{/if}
 				</div>
 				<p class="muted small">
-					{FUELS.filter((f) => y.fuels[f]?.pence != null)
-						.map((f) => `${names[f]} ${formatPence(y.fuels[f]!.pence!)}`)
-						.join(' · ')}
+					{fuelCosts(byFuel((f) => y.fuels[f]?.pence ?? null))}
 				</p>
+				{#if y.missing > 0}
+					<p class="small over">
+						Bright is missing {formatHalfHours(y.missing)} of readings, so this is low.
+					</p>
+				{/if}
 			</a>
 		{/if}
 
@@ -136,22 +162,60 @@
 				label="Cost each day"
 				bars={h.bars.map((b, i) => ({
 					key: b.day,
-					name: formatDay(b.day),
+					name: `${formatDay(b.day)}${b.missing ? ', readings missing' : ''}`,
 					label: (h.bars.length - 1 - i) % 7 === 0 ? formatDay(b.day).slice(4) : undefined,
 					electricity: b.electricity,
 					gas: b.gas,
+					missing: b.missing,
 					href: `/now?day=${b.day}`
 				}))}
 			/>
 			<p class="legend">
 				<span><span class="key electricity"></span>Electricity</span>
 				<span><span class="key gas"></span>Gas</span>
+				{#if h.bars.some((b) => b.missing)}
+					<span><span class="key missing"></span>Readings missing</span>
+				{/if}
 				<span class="muted">Tap a day for its hours</span>
 			</p>
 		</section>
 
+		{#if on}
+			<section class="card always-on">
+				<h2>Always on</h2>
+				<div class="caption">
+					<p>
+						<b>{longMonth(on.month)} {on.month.slice(0, 4)}{on.partial ? ' so far' : ''}</b>
+						{watts.format(on.watts!)} W
+					</p>
+					{#if on.yearPence !== null}
+						<p class="muted">about {formatPounds(on.yearPence)} a year</p>
+					{/if}
+				</div>
+				<StackedBars
+					label="Always-on power each month"
+					selected={on.month}
+					onselect={(m: string) => {
+						pickedOn = m;
+					}}
+					bars={onMonths.map((m) => ({
+						key: m.month,
+						name: `${longMonth(m.month)} ${m.month.slice(0, 4)}, ${watts.format(m.watts!)} W`,
+						label: shortMonth(m.month).slice(0, 1),
+						electricity: m.watts,
+						gas: null,
+						partial: m.partial
+					}))}
+				/>
+				<p class="muted small">
+					What the house draws with nothing switched on (fridge, router, things on standby): a
+					month’s typical lowest half hour.
+				</p>
+			</section>
+		{/if}
+
 		{#if month}
-			<section class="card">
+			<section class="card months">
 				<h2>Month by month</h2>
 				<div class="caption">
 					<p>
@@ -263,7 +327,8 @@
 		flex-direction: column;
 		gap: 2px;
 	}
-	.yesterday {
+	.yesterday,
+	.latest {
 		text-decoration: none;
 	}
 	.row {
@@ -284,6 +349,12 @@
 	}
 	.key.gas {
 		background: var(--gas);
+	}
+	.key.missing {
+		width: 6px;
+		height: 6px;
+		border-radius: 50%;
+		background: var(--over);
 	}
 	.key.last {
 		width: 14px;

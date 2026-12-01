@@ -1,6 +1,6 @@
 // The home page: this month so far against a year before, yesterday against a
 // usual day, the last 30 days and the last 12 months, in £ for both fuels.
-import { addDays, daysInMonth } from './dates.ts';
+import { addDays, daysInMonth, halfHoursIn } from './dates.ts';
 import { addMonths, type MonthUse, type Price } from './usage.ts';
 import { FUELS, byFuel, type ByFuel, type Fuel } from './fuels.ts';
 
@@ -10,8 +10,12 @@ export type Use = { kwh: number; pence: number | null };
 export type HomeInput = {
 	/** The newest whole day of readings (YYYY-MM-DD). */
 	lastWhole: string;
-	/** kWh each day, from the first of this month a year before to `lastWhole`. */
+	/** kWh each day, from the first of this month a year before to the newest day. */
 	days: ByFuel<Map<string, number>>;
+	/** Each day's electricity half hours with a real reading, and the smallest (Wh). */
+	halves: Map<string, { real: number; lowWh: number | null }>;
+	/** The newest day, when it's only partly in: readings up to this UK hour (1–23). */
+	latest: { day: string; upTo: number } | null;
 	/** The first day with a gas reading, if any. */
 	gasFrom: string | null;
 	/** Oldest first. */
@@ -37,13 +41,16 @@ function yearBefore(day: string) {
 	return Number(d.slice(8)) <= daysInMonth(d.slice(0, 7)) ? d : null;
 }
 
+/** A watt all year: 8,766 hours. */
+const KWH_A_YEAR_PER_WATT = 8.766;
+
 const median = (values: number[]) => {
 	const s = values.toSorted((a, b) => a - b);
 	return s.length ? s[Math.floor(s.length / 2)] : null;
 };
 
 export function home(input: HomeInput) {
-	const { lastWhole, days, gasFrom, prices, months, degreeDays } = input;
+	const { lastWhole, days, halves, latest, gasFrom, prices, months, degreeDays } = input;
 
 	// Bright stores a missing reading as 0, so a day has readings when it has
 	// some electricity. Gas can really be 0 (away in summer), so it counts from
@@ -52,10 +59,18 @@ export function home(input: HomeInput) {
 		(days.electricity.get(day) ?? 0) > 0 &&
 		(fuel === 'electricity' || (!!gasFrom && day >= gasFrom));
 
-	const pence = (fuel: Fuel, day: string, kwh: number) => {
-		const p = prices[fuel].findLast((p) => p.from <= day);
-		return p ? kwh * p.unitPence + p.standingPence : null;
+	const priceOn = (fuel: Fuel, day: string) => prices[fuel].findLast((p) => p.from <= day);
+	/** A day's cost: `share` of the standing charge for a day only partly in. */
+	const pence = (fuel: Fuel, day: string, kwh: number, share = 1) => {
+		const p = priceOn(fuel, day);
+		return p ? kwh * p.unitPence + p.standingPence * share : null;
 	};
+
+	/**
+	 * Half hours Bright is missing on a whole day. Electricity is never really 0
+	 * for half an hour, so its 0s are gaps; gas gaps are the same half hours.
+	 */
+	const missing = (day: string) => halfHoursIn(day) - (halves.get(day)?.real ?? 0);
 
 	/** A fuel's use over some days; null unless every one has readings. */
 	function over(fuel: Fuel, ds: string[]): Use | null {
@@ -120,6 +135,7 @@ export function home(input: HomeInput) {
 	};
 	const yesterday = {
 		day: lastWhole,
+		missing: missing(lastWhole),
 		fuels: byFuel((f) => over(f, [lastWhole])),
 		pence: dayTotal(lastWhole),
 		usualPence: median(
@@ -134,8 +150,19 @@ export function home(input: HomeInput) {
 		electricity: has('electricity', day)
 			? pence('electricity', day, days.electricity.get(day)!)
 			: null,
-		gas: has('gas', day) ? pence('gas', day, days.gas.get(day) ?? 0) : null
+		gas: has('gas', day) ? pence('gas', day, days.gas.get(day) ?? 0) : null,
+		missing: missing(day) > 0
 	}));
+
+	// The newest day so far, with the standing charge for the hours in.
+	let newest = null;
+	if (latest && has('electricity', latest.day)) {
+		const { day, upTo } = latest;
+		const fuels = byFuel((f) =>
+			has(f, day) ? pence(f, day, days[f].get(day) ?? 0, upTo / 24) : null
+		);
+		newest = { day, upTo, fuels, pence: FUELS.reduce((s, f) => s + (fuels[f] ?? 0), 0) };
+	}
 
 	// The 12 months to this one, each with the same fuels a year before.
 	const monthOf = (fuel: Fuel, m: string) => months[fuel].find((u) => u.month === m);
@@ -155,7 +182,36 @@ export function home(input: HomeInput) {
 		};
 	});
 
-	return { month, upTo: lastWhole, fuels, weather, yesterday, bars, year };
+	// Always on: each month's median of the days' lowest half hour, in watts,
+	// and what that costs a year at today's price. Whole days only.
+	const unit = priceOn('electricity', lastWhole)?.unitPence;
+	const alwaysOn = Array.from({ length: 12 }, (_, i) => {
+		const m = addMonths(month, i - 11);
+		const end = `${m}-${daysInMonth(m)}`;
+		const lows = daysBetween(`${m}-01`, end < lastWhole ? end : lastWhole)
+			.filter((d) => missing(d) === 0)
+			.map((d) => halves.get(d)!.lowWh!);
+		const wh = median(lows);
+		const watts = wh === null ? null : wh * 2;
+		return {
+			month: m,
+			watts,
+			partial: end > lastWhole,
+			yearPence: watts === null || unit === undefined ? null : watts * KWH_A_YEAR_PER_WATT * unit
+		};
+	});
+
+	return {
+		month,
+		upTo: lastWhole,
+		fuels,
+		weather,
+		latest: newest,
+		yesterday,
+		bars,
+		year,
+		alwaysOn
+	};
 }
 
 /** "about usual", "more than usual" or "less than usual". */
