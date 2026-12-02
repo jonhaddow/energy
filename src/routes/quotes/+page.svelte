@@ -7,7 +7,7 @@
 	import { formatKwh, formatPounds } from '#lib/format.ts';
 
 	let { data, form }: PageProps = $props();
-	const removed = removing();
+	const removed = removing<number>();
 
 	/** "£120 less" or "£40 more" a year than now. */
 	const vsNow = (total: number) => {
@@ -52,7 +52,7 @@
 						<strong class="total">{formatPounds(data.now.total)}</strong>
 					</li>
 				{/if}
-				{#each data.quotes.filter((q) => !removed.has(String(q.id))) as q (q.id)}
+				{#each data.quotes.filter((q) => !removed.has(q.id)) as q (q.id)}
 					{@const cheaper = data.now && q.cost.total < data.now.total}
 					<li>
 						<div>
@@ -72,7 +72,7 @@
 						</div>
 						<div class="right">
 							<strong class="total">{formatPounds(q.cost.total)}</strong>
-							<form method="POST" action="?/remove" use:enhance={removed.submit(String(q.id))}>
+							<form method="POST" action="?/remove" use:enhance={removed.submit(q.id)}>
 								<input type="hidden" name="id" value={q.id} />
 								<button class="remove" aria-label="Remove {q.name}">Remove</button>
 							</form>

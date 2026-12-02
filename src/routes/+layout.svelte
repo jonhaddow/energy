@@ -23,7 +23,7 @@
 		else if (data.user) void invalidateAll();
 	}
 
-	// A tapped link: if the next page (or day, or fuel) takes over 100ms, this one
+	// A tapped link or Back: if the next page (or day, or fuel) takes over 100ms, this one
 	// dims meanwhile. Not a skeleton: the window scrolls here, and SvelteKit records
 	// its position after the load, which a shorter skeleton would spoil for Back.
 	let loading = $state(false);
