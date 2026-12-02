@@ -3,8 +3,11 @@
 	import type { PageProps } from './$types';
 	import { enhance } from '$app/forms';
 	import { formatDate } from '#lib/dates.ts';
+	import { removing } from '#lib/removing.svelte.ts';
 
 	let { data, form }: PageProps = $props();
+	const removed = removing<string>();
+	const key = (t: { fuel: string; from: string }) => `${t.fuel}-${t.from}`;
 
 	const fuels = [
 		{ value: 'electricity', label: 'Electricity' },
@@ -29,7 +32,7 @@
 		<p class="muted small">With VAT, as on the bill.</p>
 
 		{#each fuels as f (f.value)}
-			{@const rows = data.tariffs.filter((t) => t.fuel === f.value)}
+			{@const rows = data.tariffs.filter((t) => t.fuel === f.value && !removed.has(key(t)))}
 			<h3>{f.label}</h3>
 			{#if rows.length}
 				<ul class="tariffs">
@@ -39,7 +42,7 @@
 								<span class="muted small">From {formatDate(t.from)}</span>
 								<span>{pence(t.unitPence)}/kWh · {pence(t.standingPence)}/day</span>
 							</div>
-							<form method="POST" action="?/remove" use:enhance>
+							<form method="POST" action="?/remove" use:enhance={removed.submit(key(t))}>
 								<input type="hidden" name="fuel" value={t.fuel} />
 								<input type="hidden" name="from" value={t.from} />
 								<button class="remove" aria-label="Remove {f.label} from {formatDate(t.from)}">
