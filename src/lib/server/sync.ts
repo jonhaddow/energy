@@ -6,8 +6,8 @@ import type { DB } from './db/index.ts';
 
 const DAY = 86_400;
 const WINDOW = WINDOW_DAYS * DAY;
-/** Readings can arrive a day or two late, so the last two days are fetched again. */
-const REFETCH = 2 * DAY;
+/** Readings can arrive late (or fill a gap days later), so the last week is fetched again. */
+const REFETCH = 7 * DAY;
 /** History windows per fuel per run: kept small for Workers' CPU and subrequest limits. */
 const BACKFILL_WINDOWS = 2;
 /** No reading this old exists (smart meters keep about 13 months). */
@@ -27,7 +27,8 @@ export async function saveReadings(db: DB, fuel: Fuel, points: [number, number][
 				.values(rows.slice(i, i + 25))
 				.onConflictDoUpdate({
 					target: [reading.fuel, reading.start],
-					set: { wh: sql`excluded.wh` }
+					// Bright returns 0 for missing half hours; never overwrite a real reading with 0.
+					set: { wh: sql`case when excluded.wh > 0 then excluded.wh else ${reading.wh} end` }
 				})
 		);
 	if (inserts.length) await db.batch(inserts as [(typeof inserts)[0], ...typeof inserts]);
@@ -49,7 +50,12 @@ async function syncFuel(db: DB, glow: Glow, fuel: Fuel, resourceId: string, now:
 	// Forward: from the last real reading (or 30 days back, the first time) to now.
 	for (let from = (last ?? now - 30 * DAY) - REFETCH; from < now; from += WINDOW)
 		added += (
-			await saveReadings(db, fuel, await glow.halfHours(resourceId, from, from + WINDOW), now)
+			await saveReadings(
+				db,
+				fuel,
+				await glow.halfHours(resourceId, from, Math.min(from + WINDOW, now)),
+				now
+			)
 		).length;
 
 	const [done] = await db.select().from(backfill).where(eq(backfill.fuel, fuel));
@@ -77,7 +83,7 @@ async function syncFuel(db: DB, glow: Glow, fuel: Fuel, resourceId: string, now:
 
 /** The hourly sync. Records how it went for the app to show. */
 export async function sync(db: DB, glow: () => Promise<Glow>, now = Math.floor(Date.now() / 1000)) {
-	let error: string | null = null;
+	const errors: string[] = [];
 	const added: Partial<Record<Fuel, number>> = {};
 	try {
 		const g = await glow();
@@ -85,11 +91,17 @@ export async function sync(db: DB, glow: () => Promise<Glow>, now = Math.floor(D
 		await Promise.all(Object.values(ids).map((id) => g.catchup(id)));
 		for (const fuel of ['electricity', 'gas'] as const) {
 			const id = ids[fuel];
-			if (id) added[fuel] = await syncFuel(db, g, fuel, id, now);
+			if (!id) continue;
+			try {
+				added[fuel] = await syncFuel(db, g, fuel, id, now);
+			} catch (e) {
+				errors.push(e instanceof Error ? e.message : String(e));
+			}
 		}
 	} catch (e) {
-		error = e instanceof Error ? e.message : String(e);
+		errors.push(e instanceof Error ? e.message : String(e));
 	}
+	const error = errors.length ? errors.join('; ') : null;
 	const status = { lastRunAt: new Date(now * 1000).toISOString(), lastError: error };
 	await db
 		.insert(syncStatus)

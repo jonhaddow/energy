@@ -15,7 +15,7 @@ describe('monthlyUse', () => {
 	];
 
 	it('prefers readings that cover the whole month', () => {
-		const meter = [{ month: '2025-09', wh: 310_500, days: 30 }];
+		const meter = [{ month: '2025-09', wh: 310_500, days: 30, wholeDays: 30 }];
 		expect(monthlyUse(meter, history, '2026-10', [])).toEqual([
 			{ month: '2025-08', kwh: 250, pence: null, partial: false },
 			{ month: '2025-09', kwh: 310.5, pence: null, partial: false }
@@ -23,7 +23,7 @@ describe('monthlyUse', () => {
 	});
 
 	it('keeps the history when readings only cover part of the month', () => {
-		const meter = [{ month: '2025-09', wh: 100_000, days: 10 }];
+		const meter = [{ month: '2025-09', wh: 100_000, days: 10, wholeDays: 10 }];
 		expect(monthlyUse(meter, history, '2026-10', [])[1]).toEqual({
 			month: '2025-09',
 			kwh: 300,
@@ -34,19 +34,29 @@ describe('monthlyUse', () => {
 
 	it('marks this month, and months with only some readings, as partial', () => {
 		const meter = [
-			{ month: '2026-09', wh: 50_000, days: 5 },
-			{ month: '2026-10', wh: 80_000, days: 16 }
+			{ month: '2026-09', wh: 50_000, days: 5, wholeDays: 5 },
+			{ month: '2026-10', wh: 80_000, days: 16, wholeDays: 16 }
 		];
 		expect(monthlyUse(meter, [], '2026-10', []).map((m) => m.partial)).toEqual([true, true]);
 	});
 
-	it("isn't whole with a day Bright has nothing for", () => {
-		const meter = [{ month: '2025-09', wh: 300_000, days: 29 }];
-		expect(monthlyUse(meter, history, '2026-10', [])[1].kwh).toBe(300);
+	it("isn't whole with a day Bright has nothing for, or only part of a day", () => {
+		const missingDay = [{ month: '2025-09', wh: 300_000, days: 29, wholeDays: 29 }];
+		expect(monthlyUse(missingDay, history, '2026-10', [])[1].kwh).toBe(300);
+
+		const partialDay = [{ month: '2025-09', wh: 295_000, days: 30, wholeDays: 29 }];
+		expect(monthlyUse(partialDay, history, '2026-10', [])[1].kwh).toBe(300);
+		expect(monthlyUse(partialDay, [], '2026-10', [])[0]).toMatchObject({
+			month: '2025-09',
+			kwh: 295,
+			partial: true
+		});
 	});
 
 	it('leaves out months with no real readings', () => {
-		expect(monthlyUse([{ month: '2025-05', wh: 0, days: 0 }], [], '2026-10', [])).toEqual([]);
+		expect(
+			monthlyUse([{ month: '2025-05', wh: 0, days: 0, wholeDays: 0 }], [], '2026-10', [])
+		).toEqual([]);
 	});
 });
 
@@ -76,7 +86,7 @@ describe('twelveMonthsTo', () => {
 		Array.from({ length: n }, (_, i) => ({ month: addMonths('2025-01', i), kwh: 100 }));
 
 	it('adds up the 12 months to a month, if all are whole', () => {
-		const meter = [{ month: '2026-02', wh: 5000, days: 1 }];
+		const meter = [{ month: '2026-02', wh: 5000, days: 1, wholeDays: 1 }];
 		const use = monthlyUse(meter, history(13), '2026-02', prices);
 		expect(latestWhole(use)).toBe('2026-01');
 		expect(twelveMonthsTo(use, '2026-01')).toBe(1200);

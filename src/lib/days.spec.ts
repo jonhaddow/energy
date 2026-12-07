@@ -11,8 +11,10 @@ const days = (from: string, n: number, kwh: (i: number) => number): DayTotal[] =
 	}));
 
 describe('unusual', () => {
-	it('marks days far from the median, not missing ones', () => {
-		const { median, marks } = unusual(days('2026-10-01', 10, (i) => [10, 20, 4, 0][i] ?? 10));
+	it('marks days far from the median, not missing or partial ones', () => {
+		const ds = days('2026-10-01', 10, (i) => [10, 20, 4, 0, 3][i] ?? 10);
+		ds[4].partial = true;
+		const { median, marks } = unusual(ds);
 		expect(median).toBe(10);
 		expect([...marks]).toEqual([
 			['2026-10-02', 'high'],
@@ -38,13 +40,19 @@ describe('weekSoFar', () => {
 		expect(w).toMatchObject({ from: '2026-10-19', kwh: 10, typical: { kwh: 10 }, weeks: 1 });
 	});
 
-	it('has no typical week when this week has a day missing', () => {
+	it('has no typical week when this week has a missing or partial day', () => {
 		const ds = days('2026-09-21', 31, (i) => (i === 29 ? 0 : 10));
 		expect(weekSoFar(ds, '2026-10-21').typical).toBeNull();
+		const partial = days('2026-09-21', 31, () => 10);
+		partial[29].partial = true;
+		expect(weekSoFar(partial, '2026-10-21').typical).toBeNull();
 	});
 
-	it('leaves out weeks with a missing day', () => {
+	it('leaves out weeks with a missing or partial day', () => {
 		const ds = days('2026-09-21', 31, (i) => (i === 8 ? 0 : 10));
 		expect(weekSoFar(ds, '2026-10-21').weeks).toBe(3);
+		const partial = days('2026-09-21', 31, () => 10);
+		partial[8].partial = true;
+		expect(weekSoFar(partial, '2026-10-21').weeks).toBe(3);
 	});
 });

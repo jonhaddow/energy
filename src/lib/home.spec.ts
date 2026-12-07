@@ -18,7 +18,7 @@ const month = (m: string, kwh: number, pence: number, partial = false): MonthUse
 });
 
 /** Every half hour read, the lowest 50 Wh (100 W). */
-const allHalves = (from: string, to: string, lowWh = 50) =>
+const allHalves = (from: string, to: string, lowWh = 50): HomeInput['halves'] =>
 	new Map(daysBetween(from, to).map((d) => [d, { real: halfHoursIn(d), lowWh }]));
 
 /** Readings every day from 1 Oct 2025 to 10 Nov 2026: 10 kWh of electricity, 20 of gas. */
@@ -67,12 +67,28 @@ describe('home', () => {
 		expect(h.fuels.gas.before).toBeNull();
 	});
 
-	it('leaves out a day Bright missed, a year before too', () => {
+	it('leaves out a day Bright missed, in whole or in part, a year before too', () => {
 		const days = everyDay('2025-10-01', '2026-11-10', 10);
 		days.set('2026-11-03', 0);
-		const h = home(input({ days: { electricity: days, gas: input().days.gas } }));
-		expect(h.fuels.electricity.now).toEqual({ kwh: 90, pence: 1350 });
-		expect(h.fuels.electricity.before).toEqual({ kwh: 90, pence: 1350 });
+		const halves = allHalves('2025-10-01', '2026-11-10');
+		halves.set('2026-11-03', { real: 0, lowWh: null });
+		halves.set('2026-11-04', { real: 22, lowWh: 50 }); // 13h gap, still has kWh
+		days.set('2026-11-04', 4);
+		const h = home(input({ days: { electricity: days, gas: input().days.gas }, halves }));
+		expect(h.fuels.electricity.now).toEqual({ kwh: 80, pence: 1200 });
+		expect(h.fuels.electricity.before).toEqual({ kwh: 80, pence: 1200 });
+	});
+
+	it('falls back to last year history when a year-before day has a partial gap', () => {
+		const halves = allHalves('2025-10-01', '2026-11-10');
+		halves.set('2025-11-05', { real: 30, lowWh: 50 });
+		const h = home(
+			input({
+				halves,
+				months: { electricity: [month('2025-11', 300, 4500)], gas: [] }
+			})
+		);
+		expect(h.fuels.electricity.before).toEqual({ kwh: 100, pence: 1500 });
 	});
 
 	it('has no gas before its first reading', () => {
@@ -119,14 +135,21 @@ describe('home', () => {
 
 	it('marks days with half hours Bright is missing', () => {
 		const halves = allHalves('2025-10-01', '2026-11-10');
-		halves.set('2026-11-09', { real: 1, lowWh: 5 });
+		const days = input().days;
+		// Over half the 28-day window is partial with low use; usualPence must exclude them.
+		for (const d of daysBetween('2026-10-20', '2026-11-09')) {
+			halves.set(d, { real: 1, lowWh: 5 });
+			days.electricity.set(d, 1);
+		}
 		halves.set('2026-11-10', { real: 45, lowWh: 50 });
-		const h = home(input({ halves }));
+		const h = home(input({ days, halves }));
 		expect(h.bars.at(-2)!.missing).toBe(true);
-		expect(h.bars.at(-3)!.missing).toBe(false);
+		expect(h.bars.find((b) => b.day === '2026-10-19')!.missing).toBe(false);
 		expect(h.yesterday.missing).toBe(3);
-		// Its lowest half hour isn't counted for always-on.
-		expect(h.alwaysOn.at(-1)!.watts).toBe(100);
+		expect(h.yesterday.fuels.electricity).toEqual({ kwh: 10, pence: 150 });
+		expect(h.yesterday.usualPence).toBe(150 + 130);
+		// Their lowest half hour isn't counted for always-on.
+		expect(h.alwaysOn.at(-2)!.watts).toBe(100);
 	});
 
 	it('has the newest day so far, with the standing charge for its hours', () => {

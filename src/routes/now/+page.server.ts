@@ -24,9 +24,12 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 	const day =
 		/^\d{4}-\d{2}-\d{2}$/.test(param) && param >= first && param <= last ? param : lastWhole;
 
-	const [rows, totals, tariffs] = await Promise.all([
+	const [rows, totals, elecTotals, tariffs] = await Promise.all([
 		halfHours(locals.db, fuel, addDays(day, -TYPICAL_DAYS), day),
 		dayTotals(locals.db, fuel, addDays(lastWhole, 1 - TOTALS), lastWhole),
+		fuel === 'gas' && ranges.has('electricity')
+			? dayTotals(locals.db, 'electricity', addDays(lastWhole, 1 - TOTALS), lastWhole)
+			: null,
 		allTariffs(locals.db)
 	]);
 	// Newest first, so the first that's started is the day's.
@@ -35,11 +38,19 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 		const p = priceOn(d);
 		return p ? kwh * p.unitPence + p.standingPence : null;
 	};
-	const byDay = new Map(totals.map((t) => [t.day, t.wh / 1000]));
+	const byDay = new Map(totals.map((t) => [t.day, t]));
+	const elecByDay = elecTotals ? new Map(elecTotals.map((t) => [t.day, t])) : byDay;
+	const checkPartial = fuel === 'electricity' || elecTotals !== null;
 	const days: DayTotal[] = Array.from({ length: TOTALS }, (_, i) => {
 		const d = addDays(lastWhole, i + 1 - TOTALS);
-		const kwh = byDay.get(d) ?? 0;
-		return { day: d, kwh, pence: dayPence(d, kwh) };
+		const t = byDay.get(d);
+		const kwh = (t?.wh ?? 0) / 1000;
+		return {
+			day: d,
+			kwh,
+			pence: dayPence(d, kwh),
+			partial: checkPartial && (elecByDay.get(d)?.real ?? 0) < halfHoursIn(d)
+		};
 	});
 	const bars = days.slice(-BARS);
 	const use = dayUse(rows, day, fuel === 'electricity');
