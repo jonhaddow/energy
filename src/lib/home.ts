@@ -71,6 +71,7 @@ export function home(input: HomeInput) {
 	 * for half an hour, so its 0s are gaps; gas gaps are the same half hours.
 	 */
 	const missing = (day: string) => halfHoursIn(day) - (halves.get(day)?.real ?? 0);
+	const whole = (fuel: Fuel, day: string) => has(fuel, day) && missing(day) === 0;
 
 	/** A fuel's use over some days; null unless every one has readings. */
 	function over(fuel: Fuel, ds: string[]): Use | null {
@@ -88,10 +89,8 @@ export function home(input: HomeInput) {
 
 	/** The same days a year before, from the whole month's history when readings don't cover them. */
 	function lastYear(fuel: Fuel, month: string, ds: string[]): Use | null {
-		const fromReadings = over(
-			fuel,
-			ds.map(yearBefore).filter((d) => d !== null)
-		);
+		const before = ds.map(yearBefore).filter((d) => d !== null);
+		const fromReadings = before.every((d) => whole(fuel, d)) ? over(fuel, before) : null;
 		if (fromReadings) return fromReadings;
 		const m = months[fuel].find((m) => m.month === addMonths(month, -12) && !m.partial);
 		if (!m) return null;
@@ -100,9 +99,9 @@ export function home(input: HomeInput) {
 	}
 
 	// This month so far: the newest whole day's month, so on the 1st it's last month whole.
-	// Only the days with readings, so a day Bright missed doesn't blank the month.
+	// Only whole days, so a day Bright missed (in whole or in part) doesn't undercount the month.
 	const month = lastWhole.slice(0, 7);
-	const soFarDays = daysBetween(`${month}-01`, lastWhole).filter((d) => has('electricity', d));
+	const soFarDays = daysBetween(`${month}-01`, lastWhole).filter((d) => whole('electricity', d));
 	const fuels = byFuel((f) => ({ now: over(f, soFarDays), before: lastYear(f, month, soFarDays) }));
 
 	// Gas allowing for the weather: kWh per heating degree day, against a year before.
@@ -140,6 +139,7 @@ export function home(input: HomeInput) {
 		pence: dayTotal(lastWhole),
 		usualPence: median(
 			daysBetween(addDays(lastWhole, -28), addDays(lastWhole, -1))
+				.filter((d) => missing(d) === 0)
 				.map(dayTotal)
 				.filter((p) => p !== null)
 		)

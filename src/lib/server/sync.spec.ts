@@ -1,7 +1,8 @@
+import { and, eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { testDb } from './test-db.ts';
 import { backfill, reading, syncStatus } from './db/schema.ts';
-import { sync } from './sync.ts';
+import { saveReadings, sync } from './sync.ts';
 import type { Glow } from './glow.ts';
 import type { DB } from './db/index.ts';
 
@@ -10,20 +11,22 @@ const now = Date.UTC(2026, 9, 17, 12) / 1000;
 /** The meter has readings from 20 days ago: 0.5 kWh every half hour. */
 const meterStart = now - 20 * DAY;
 
-function fakeGlow(start = meterStart): Glow & { calls: number } {
+function fakeGlow(start = meterStart): Glow & { calls: number; windows: [number, number][] } {
 	const g = {
 		calls: 0,
+		windows: [] as [number, number][],
 		resources: async () => ({ electricity: 'elec' }),
 		catchup: async () => {},
 		halfHours: async (_id: string, from: number, to: number) => {
 			g.calls++;
+			g.windows.push([from, to]);
 			const points: [number, number][] = [];
 			for (let t = Math.ceil(from / 1800) * 1800; t <= to; t += 1800)
 				points.push([t, t >= start && t <= now ? 0.5 : 0]);
 			return points;
 		}
 	};
-	return g as unknown as Glow & { calls: number };
+	return g as unknown as Glow & { calls: number; windows: [number, number][] };
 }
 
 let db: DB;
@@ -51,6 +54,57 @@ describe('sync', () => {
 		const glow = fakeGlow();
 		await sync(db, async () => glow, now + 3600);
 		expect(glow.calls).toBe(1);
+		expect(glow.windows[0][1]).toBe(now + 3600);
+	});
+
+	it('refetches up to 7 days back so late-arriving gap fills are picked up', async () => {
+		const gap = now - 5 * DAY;
+		await saveReadings(
+			db,
+			'electricity',
+			[
+				[gap, 0],
+				[now, 0.5]
+			],
+			now
+		);
+		await db
+			.insert(backfill)
+			.values({ fuel: 'electricity', doneAt: new Date(now * 1000).toISOString() });
+		await sync(db, async () => fakeGlow(), now + 3600);
+		const [filled] = await db
+			.select()
+			.from(reading)
+			.where(and(eq(reading.fuel, 'electricity'), eq(reading.start, gap)));
+		expect(filled.wh).toBe(500);
+	});
+
+	it('does not overwrite an existing non-zero reading with 0', async () => {
+		await saveReadings(db, 'electricity', [[now, 0.5]], now);
+		await saveReadings(db, 'electricity', [[now, 0]], now);
+		const [row] = await db.select().from(reading);
+		expect(row.wh).toBe(500);
+		// A revised non-zero value still updates.
+		await saveReadings(db, 'electricity', [[now, 0.75]], now);
+		const [updated] = await db.select().from(reading);
+		expect(updated.wh).toBe(750);
+	});
+
+	it('keeps syncing gas when electricity fails, and records the error', async () => {
+		const glow = {
+			resources: async () => ({ electricity: 'elec', gas: 'gas' }),
+			catchup: async () => {},
+			halfHours: async (id: string, from: number, to: number) => {
+				if (id === 'elec') throw new Error('Bright /resource/elec/readings failed (500)');
+				return [[Math.min(to, now), from < now ? 1 : 0]] as [number, number][];
+			}
+		} as unknown as Glow;
+		await db.insert(backfill).values({ fuel: 'gas', doneAt: new Date(now * 1000).toISOString() });
+		const result = await sync(db, async () => glow, now);
+		expect(result.error).toBe('Bright /resource/elec/readings failed (500)');
+		expect(result.added.gas).toBeGreaterThan(0);
+		const gasRows = await db.select().from(reading).where(eq(reading.fuel, 'gas'));
+		expect(gasRows.some((r) => r.wh === 1000)).toBe(true);
 	});
 
 	it("doesn't finish the backfill before Bright has any data", async () => {

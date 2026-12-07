@@ -35,11 +35,17 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 		const p = priceOn(d);
 		return p ? kwh * p.unitPence + p.standingPence : null;
 	};
-	const byDay = new Map(totals.map((t) => [t.day, t.wh / 1000]));
+	const byDay = new Map(totals.map((t) => [t.day, t]));
 	const days: DayTotal[] = Array.from({ length: TOTALS }, (_, i) => {
 		const d = addDays(lastWhole, i + 1 - TOTALS);
-		const kwh = byDay.get(d) ?? 0;
-		return { day: d, kwh, pence: dayPence(d, kwh) };
+		const t = byDay.get(d);
+		const kwh = (t?.wh ?? 0) / 1000;
+		return {
+			day: d,
+			kwh,
+			pence: dayPence(d, kwh),
+			partial: fuel === 'electricity' && (t?.real ?? 0) < halfHoursIn(d)
+		};
 	});
 	const bars = days.slice(-BARS);
 	const use = dayUse(rows, day, fuel === 'electricity');

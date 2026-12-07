@@ -11,8 +11,8 @@ export type MonthUse = {
 	partial: boolean;
 };
 
-/** A month's meter total: watt hours, and how many days have a real (non-zero) reading. */
-export type MeterMonth = { month: string; wh: number; days: number };
+/** A month's meter total: watt hours, days with readings, and whole days (no missing half hours). */
+export type MeterMonth = { month: string; wh: number; days: number; wholeDays: number };
 
 /** Prices from a date (YYYY-MM-DD) until the next one, in pence with VAT. */
 export type Price = { from: string; unitPence: number; standingPence: number };
@@ -50,7 +50,7 @@ export function monthlyUse(
 	for (const h of history) add(h.month, h.kwh, daysInMonth(h.month), false);
 	for (const m of meter) {
 		if (!m.days) continue;
-		const whole = m.month < thisMonth && m.days === daysInMonth(m.month);
+		const whole = m.month < thisMonth && m.wholeDays === daysInMonth(m.month);
 		if (whole || !months.has(m.month)) add(m.month, m.wh / 1000, m.days, !whole);
 	}
 	return [...months.values()].sort((a, b) => a.month.localeCompare(b.month));
