@@ -135,18 +135,21 @@ describe('home', () => {
 
 	it('marks days with half hours Bright is missing', () => {
 		const halves = allHalves('2025-10-01', '2026-11-10');
-		halves.set('2026-11-09', { real: 1, lowWh: 5 });
-		halves.set('2026-11-10', { real: 45, lowWh: 50 });
 		const days = input().days;
-		days.electricity.set('2026-11-09', 1); // partial day shouldn't skew usualPence
+		// Over half the 28-day window is partial with low use; usualPence must exclude them.
+		for (const d of daysBetween('2026-10-20', '2026-11-09')) {
+			halves.set(d, { real: 1, lowWh: 5 });
+			days.electricity.set(d, 1);
+		}
+		halves.set('2026-11-10', { real: 45, lowWh: 50 });
 		const h = home(input({ days, halves }));
 		expect(h.bars.at(-2)!.missing).toBe(true);
-		expect(h.bars.at(-3)!.missing).toBe(false);
+		expect(h.bars.find((b) => b.day === '2026-10-19')!.missing).toBe(false);
 		expect(h.yesterday.missing).toBe(3);
 		expect(h.yesterday.fuels.electricity).toEqual({ kwh: 10, pence: 150 });
 		expect(h.yesterday.usualPence).toBe(150 + 130);
-		// Its lowest half hour isn't counted for always-on.
-		expect(h.alwaysOn.at(-1)!.watts).toBe(100);
+		// Their lowest half hour isn't counted for always-on.
+		expect(h.alwaysOn.at(-2)!.watts).toBe(100);
 	});
 
 	it('has the newest day so far, with the standing charge for its hours', () => {

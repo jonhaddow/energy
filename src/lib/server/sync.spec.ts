@@ -11,14 +11,12 @@ const now = Date.UTC(2026, 9, 17, 12) / 1000;
 /** The meter has readings from 20 days ago: 0.5 kWh every half hour. */
 const meterStart = now - 20 * DAY;
 
-function fakeGlow(start = meterStart): Glow & { calls: number; windows: [number, number][] } {
+function fakeGlow(start = meterStart): Glow & { windows: [number, number][] } {
 	const g = {
-		calls: 0,
 		windows: [] as [number, number][],
 		resources: async () => ({ electricity: 'elec' }),
 		catchup: async () => {},
 		halfHours: async (_id: string, from: number, to: number) => {
-			g.calls++;
 			g.windows.push([from, to]);
 			const points: [number, number][] = [];
 			for (let t = Math.ceil(from / 1800) * 1800; t <= to; t += 1800)
@@ -26,7 +24,7 @@ function fakeGlow(start = meterStart): Glow & { calls: number; windows: [number,
 			return points;
 		}
 	};
-	return g as unknown as Glow & { calls: number; windows: [number, number][] };
+	return g as unknown as Glow & { windows: [number, number][] };
 }
 
 let db: DB;
@@ -53,7 +51,7 @@ describe('sync', () => {
 		await sync(db, async () => fakeGlow(), now);
 		const glow = fakeGlow();
 		await sync(db, async () => glow, now + 3600);
-		expect(glow.calls).toBe(1);
+		expect(glow.windows).toHaveLength(1);
 		expect(glow.windows[0][1]).toBe(now + 3600);
 	});
 

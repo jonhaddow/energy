@@ -24,11 +24,10 @@ export const load: PageServerLoad = async ({ locals }) => {
 	// usual day and always-on use; to the newest day, even if it's only partly in.
 	const from = `${addMonths(lastWhole.slice(0, 7), -12)}-01`;
 	const thisMonth = today.slice(0, 7);
-	const [elecDays, gasDays, elecMonths, gasMonths, degreeDays] = await Promise.all([
+	const [elecDays, gasDays, months, degreeDays] = await Promise.all([
 		dayTotals(locals.db, 'electricity', from, last),
 		dayTotals(locals.db, 'gas', from, last),
-		fuelMonths(locals.db, 'electricity', thisMonth),
-		fuelMonths(locals.db, 'gas', thisMonth),
+		fuelMonths(locals.db, thisMonth),
 		dailyDegreeDays(locals.db, from, lastWhole)
 	]);
 	const kwhByDay = (rows: { day: string; wh: number }[]) =>
@@ -45,7 +44,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 			gasFrom: gas ? dayOf(gas.first) : null,
 			// allTariffs is newest first.
 			prices: byFuel((f) => tariffs.filter((t) => t.fuel === f).toReversed()),
-			months: { electricity: elecMonths, gas: gasMonths },
+			months,
 			degreeDays: new Map(degreeDays.map((d) => [d.day, d.degreeDays]))
 		})
 	};

@@ -9,9 +9,8 @@ import type { Actions, PageServerLoad } from './$types';
 export const load: PageServerLoad = async ({ locals }) => {
 	const today = dayOf(Math.floor(Date.now() / 1000));
 	const thisMonth = today.slice(0, 7);
-	const [electricity, gas, tariffs, quotes] = await Promise.all([
-		fuelMonths(locals.db, 'electricity', thisMonth),
-		fuelMonths(locals.db, 'gas', thisMonth),
+	const [{ electricity, gas }, tariffs, quotes] = await Promise.all([
+		fuelMonths(locals.db, thisMonth),
 		allTariffs(locals.db),
 		allQuotes(locals.db)
 	]);
