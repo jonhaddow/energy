@@ -158,9 +158,22 @@
 		align-items: center;
 		justify-content: center;
 		min-height: 44px;
+		border-radius: var(--radius-sm);
 		font-size: 24px;
 		text-decoration: none;
 		color: var(--muted);
+		transition:
+			background-color 0.12s ease-out,
+			transform 0.12s ease-out;
+	}
+	.days a:active {
+		background: var(--surface-subtle);
+		transform: scale(0.92);
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.days a:active {
+			transform: none;
+		}
 	}
 	.headline {
 		display: flex;

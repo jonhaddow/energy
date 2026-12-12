@@ -204,6 +204,7 @@ export function home(input: HomeInput) {
 	return {
 		month,
 		upTo: lastWhole,
+		days: soFarDays.length,
 		fuels,
 		weather,
 		latest: newest,

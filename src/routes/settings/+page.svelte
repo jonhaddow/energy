@@ -85,14 +85,6 @@
 		<Button>Save</Button>
 	</form>
 
-	<a class="card quotes" href="/quotes">
-		<div>
-			<h2>Quotes</h2>
-			<span class="small">Price up a new tariff against what we pay now</span>
-		</div>
-		<span class="muted" aria-hidden="true">›</span>
-	</a>
-
 	<form class="card place" method="POST" action="?/location" use:enhance>
 		<h2>Location</h2>
 		<p class="muted small">
@@ -108,7 +100,7 @@
 	</form>
 
 	<form class="out" method="POST" action="/logout">
-		<button class="signout">Sign out</button>
+		<button class="signout tap">Sign out</button>
 	</form>
 </main>
 
@@ -126,10 +118,9 @@
 			grid-template-areas:
 				'top top'
 				'prices add'
-				'quotes add'
 				'place add'
 				'out add';
-			grid-template-rows: auto auto auto auto 1fr;
+			grid-template-rows: auto auto auto 1fr;
 			align-items: start;
 		}
 		header {
@@ -143,9 +134,6 @@
 		}
 		.place {
 			grid-area: place;
-		}
-		.quotes {
-			grid-area: quotes;
 		}
 		.out {
 			grid-area: out;
@@ -194,23 +182,11 @@
 	.add {
 		gap: 14px;
 	}
-	.quotes {
-		flex-direction: row;
-		align-items: center;
-		justify-content: space-between;
-		text-decoration: none;
-		font-size: 22px;
-	}
-	.quotes > div {
-		display: flex;
-		flex-direction: column;
-		gap: 4px;
-	}
 	.signout {
 		width: 100%;
 		min-height: 52px;
 		border: 1px solid var(--line);
-		border-radius: var(--radius);
+		border-radius: var(--radius-sm);
 		background: var(--card);
 		color: var(--over);
 		font-weight: 600;

@@ -32,10 +32,15 @@
 		const now = sum(shown.map((f) => h.fuels[f].now!.pence));
 		const comparable = shown.length > 0 && shown.every((f) => h.fuels[f].before?.pence != null);
 		const before = comparable ? sum(shown.map((f) => h.fuels[f].before!.pence)) : null;
-		const whole = Number(h.upTo.slice(8)) === daysInMonth(h.month);
+		const totalDays = daysInMonth(h.month);
 		const upTo = Number(h.upTo.slice(8));
+		const whole = upTo === totalDays;
 		const days = `${whole ? '' : upTo === 1 ? '1 ' : `1–${upTo} `}${shortMonth(h.month)}`;
-		return { now, before, whole, days };
+		const dailyPence = h.days > 0 ? now / h.days : null;
+		const elecPence = h.fuels.electricity.now?.pence ?? 0;
+		const gasPence = h.fuels.gas.now?.pence ?? 0;
+		const elecShare = now > 0 && elecPence > 0 && gasPence > 0 ? (elecPence / now) * 100 : null;
+		return { now, before, whole, upTo, totalDays, days, dailyPence, elecShare };
 	});
 
 	const fuelChange = (u: { now: Use | null; before: Use | null }) =>
@@ -54,10 +59,11 @@
 	const on = $derived(onMonths.find((m) => m.month === pickedOn) ?? onMonths.at(-1));
 	const watts = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 0 });
 
-	const fuelCosts = (fuels: ByFuel<number | null>) =>
-		FUELS.filter((f) => fuels[f] !== null)
-			.map((f) => `${names[f]} ${formatPence(fuels[f]!)}`)
-			.join(' · ');
+	const fuelEntries = (fuels: ByFuel<number | null>) =>
+		FUELS.filter((f) => fuels[f] !== null).map((f) => ({ fuel: f, pence: fuels[f]! }));
+
+	const verdictTone = (v: ReturnType<typeof verdict>) =>
+		v === 'less than usual' ? 'good' : v === 'more than usual' ? 'over' : 'neutral';
 </script>
 
 <svelte:head>
@@ -67,14 +73,25 @@
 <main class="page">
 	<header>
 		<h1>Energy</h1>
-		<a class="settings" href="/settings" aria-label="Settings">
-			<!-- Lucide's settings cog. -->
-			<svg viewBox="0 0 24 24" aria-hidden="true">
-				<path
-					d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"
-				/><circle cx="12" cy="12" r="3" />
-			</svg>
-		</a>
+		<div class="header-actions">
+			<a class="header-pill tap" href="/quotes">
+				<!-- Lucide's tag icon. -->
+				<svg viewBox="0 0 24 24" aria-hidden="true">
+					<path
+						d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"
+					/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor" />
+				</svg>
+				Quotes
+			</a>
+			<a class="icon-btn tap" href="/settings" aria-label="Settings">
+				<!-- Lucide's settings cog. -->
+				<svg viewBox="0 0 24 24" aria-hidden="true">
+					<path
+						d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"
+					/><circle cx="12" cy="12" r="3" />
+				</svg>
+			</a>
+		</div>
 	</header>
 
 	{#if !h}
@@ -82,78 +99,124 @@
 			No readings yet. They’ll appear after the first sync with Bright.
 		</p>
 	{:else}
-		{#if top}<section class="card month">
-				<h2>{longMonth(h.month)}{top.whole ? '' : ' so far'}</h2>
+		{#if top}
+			<section class="card month">
+				<div class="card-top">
+					<h2>{longMonth(h.month)}{top.whole ? '' : ' so far'}</h2>
+					{#if top.dailyPence !== null}
+						<span class="meta muted">
+							{top.whole ? '' : `Day ${top.upTo}/${top.totalDays} · `}{formatPence(
+								top.dailyPence
+							)}/day
+						</span>
+					{/if}
+				</div>
 				<p class="big">{formatPounds(top.now)}</p>
 				{#if top.before !== null}
 					{@const c = change(top.now, top.before, 'gbp')}
-					<p>
-						<span class={c.less ? 'good' : 'over'}>{c.text}</span>
+					<p class="delta-line">
+						<span class="pill {c.less ? 'good' : 'over'}">{c.text}</span>
 						<span class="muted">than {top.days} last year</span>
 					</p>
+				{/if}
+				{#if top.elecShare !== null}
+					<div class="split-bar" aria-hidden="true">
+						<span class="split-el" style="width: {top.elecShare}%"></span>
+						<span class="split-gas" style="width: {100 - top.elecShare}%"></span>
+					</div>
 				{/if}
 				<div class="fuels">
 					{#each FUELS as f (f)}
 						{@const u = h.fuels[f]}
 						{@const c = fuelChange(u)}
-						<div>
-							<p><span class="key {f}"></span>{names[f]}</p>
+						<a class="fuel tap" href={f === 'gas' ? '/now?fuel=gas' : '/now'}>
+							<span class="fuel-head">
+								<span><span class="key {f}"></span>{names[f]}</span>
+								<span class="chev" aria-hidden="true">›</span>
+							</span>
 							{#if u.now?.pence != null}
-								<p class="amount">{formatPounds(u.now.pence)}</p>
-								{#if c}<p class={c.less ? 'good' : 'over'}>{c.text}</p>{/if}
+								<span class="amount">{formatPounds(u.now.pence)}</span>
+								{#if c}
+									<span class="fuel-delta {c.less ? 'good' : 'over'}">{c.text}</span>
+								{/if}
 								{#if f === 'gas' && h.weather}
 									{@const w = h.weather}
-									<p class="muted small">
+									<span class="weather-note {w.change < 0 ? 'note-good' : 'note-over'}">
 										{formatPercent(w.colder)}
 										{w.colder < 0 ? 'milder' : 'colder'}; allowing for that,
-										{formatPercent(w.change)}
-										{w.change < 0 ? 'less' : 'more'} gas
-									</p>
+										<strong>
+											{formatPercent(w.change)}
+											{w.change < 0 ? 'less' : 'more'} gas
+										</strong>
+									</span>
 								{/if}
 							{:else}
-								<p class="muted small">No readings</p>
+								<span class="muted small">No readings</span>
 							{/if}
-						</div>
+						</a>
 					{/each}
 				</div>
-			</section>{/if}
-
-		{@const l = h.latest}
-		{#if l}
-			<a class="card latest" href="/now?day={l.day}">
-				<h2>{l.day === data.today ? 'Today' : formatDay(l.day)} so far</h2>
-				<div class="row">
-					<p class="mid">{formatPence(l.pence)}</p>
-					<p class="muted">readings up to {String(l.upTo).padStart(2, '0')}:00</p>
-				</div>
-				<p class="muted small">{fuelCosts(l.fuels)}</p>
-			</a>
+			</section>
 		{/if}
 
+		{@const l = h.latest}
 		{@const y = h.yesterday}
-		{#if y.pence !== null}
-			<a class="card yesterday" href="/now?day={y.day}">
-				<h2>{formatDay(y.day)}</h2>
-				<div class="row">
-					<p class="mid">{formatPence(y.pence)}</p>
-					{#if y.usualPence}
-						{@const v = verdict(y.pence, y.usualPence)}
-						<p class="muted">
-							{v}{#if v !== 'about usual'}<span class="small">
-									(usually {formatPence(y.usualPence)})
-								</span>{/if}
+		{#if l || y.pence !== null}
+			<div class="recent" class:pair={Boolean(l && y.pence !== null)}>
+				{#if l}
+					<a class="card recent-card latest tap" href="/now?day={l.day}">
+						<div class="card-top">
+							<h2>{l.day === data.today ? 'Today' : formatDay(l.day)} so far</h2>
+							<span class="chev" aria-hidden="true">›</span>
+						</div>
+						<p class="mid">{formatPence(l.pence)}</p>
+						<p class="muted small">readings up to {String(l.upTo).padStart(2, '0')}:00</p>
+						<p class="fuel-dots">
+							{#each fuelEntries(l.fuels) as entry (entry.fuel)}
+								<span>
+									<span class="key {entry.fuel}"></span><span class="sr-only">
+										{names[entry.fuel]}
+									</span>{formatPence(entry.pence)}
+								</span>
+							{/each}
 						</p>
-					{/if}
-				</div>
-				<p class="muted small">
-					{fuelCosts(byFuel((f) => y.fuels[f]?.pence ?? null))}
-				</p>
-				{#if y.missing > 0}
-					<p class="small over">
-						Bright is missing {formatHalfHours(y.missing)} of readings, so this is low.
-					</p>
+					</a>
 				{/if}
-			</a>
+
+				{#if y.pence !== null}
+					{@const yFuels = fuelEntries(byFuel((f) => y.fuels[f]?.pence ?? null))}
+					<a class="card recent-card yesterday tap" href="/now?day={y.day}">
+						<div class="card-top">
+							<h2>{formatDay(y.day)}</h2>
+							<span class="chev" aria-hidden="true">›</span>
+						</div>
+						<p class="mid">{formatPence(y.pence)}</p>
+						{#if y.usualPence}
+							{@const v = verdict(y.pence, y.usualPence)}
+							<div class="verdict-wrap">
+								<span class="pill {verdictTone(v)}">{v}</span>
+								{#if v !== 'about usual'}
+									<span class="muted small">usually {formatPence(y.usualPence)}</span>
+								{/if}
+							</div>
+						{/if}
+						<p class="fuel-dots">
+							{#each yFuels as entry (entry.fuel)}
+								<span>
+									<span class="key {entry.fuel}"></span><span class="sr-only">
+										{names[entry.fuel]}
+									</span>{formatPence(entry.pence)}
+								</span>
+							{/each}
+						</p>
+						{#if y.missing > 0}
+							<p class="small over">
+								Bright is missing {formatHalfHours(y.missing)} of readings, so this is low.
+							</p>
+						{/if}
+					</a>
+				{/if}
+			</div>
 		{/if}
 
 		<section class="card">
@@ -271,16 +334,53 @@
 		display: flex;
 		justify-content: space-between;
 		align-items: center;
+		min-height: 36px;
 	}
-	.settings {
+	.header-actions {
 		display: flex;
-		padding: 6px;
-		margin: -6px;
-		color: var(--muted);
+		align-items: center;
+		gap: 8px;
 	}
-	.settings svg {
-		width: 22px;
-		height: 22px;
+	.header-pill {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		min-height: 36px;
+		padding: 0 12px;
+		border-radius: var(--radius-pill);
+		background: var(--card);
+		border: 1px solid var(--line);
+		box-shadow: var(--shadow);
+		font-size: 13px;
+		font-weight: 600;
+		color: var(--ink);
+		text-decoration: none;
+	}
+	.header-pill svg {
+		width: 15px;
+		height: 15px;
+		fill: none;
+		stroke: var(--muted);
+		stroke-width: 2;
+		stroke-linecap: round;
+		stroke-linejoin: round;
+	}
+	.icon-btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 36px;
+		height: 36px;
+		border-radius: var(--radius-pill);
+		background: var(--card);
+		border: 1px solid var(--line);
+		box-shadow: var(--shadow);
+		color: var(--muted);
+		text-decoration: none;
+	}
+	.icon-btn svg {
+		width: 19px;
+		height: 19px;
 		fill: none;
 		stroke: currentColor;
 		stroke-width: 2;
@@ -291,58 +391,169 @@
 		padding: 18px;
 		display: flex;
 		flex-direction: column;
-		gap: 4px;
+		gap: 6px;
 	}
-	.card h2 {
-		margin-bottom: 4px;
+	.card-top {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		gap: 8px;
+	}
+	.meta {
+		font-size: 12px;
+		font-weight: 500;
+	}
+	.chev {
+		font-size: 18px;
+		line-height: 1;
+		color: var(--muted);
+		flex-shrink: 0;
 	}
 	.empty {
 		text-align: center;
 	}
 	.big {
 		font-size: 52px;
-		font-weight: 600;
-		line-height: 1.05;
-		letter-spacing: -0.03em;
+		font-weight: 700;
+		line-height: 1.02;
+		letter-spacing: -0.04em;
 	}
-	.mid {
-		font-size: 30px;
-		font-weight: 600;
-		letter-spacing: -0.02em;
+	.delta-line {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 6px 8px;
+		font-size: 14px;
+		margin-top: 2px;
 	}
-	.amount {
-		font-size: 22px;
-		font-weight: 600;
+	.split-bar {
+		display: flex;
+		gap: 3px;
+		height: 6px;
+		margin-top: 10px;
+	}
+	.split-bar span {
+		border-radius: var(--radius-pill);
+		min-width: 6px;
+	}
+	.split-el {
+		background: var(--accent);
+	}
+	.split-gas {
+		background: var(--gas);
 	}
 	.fuels {
 		display: grid;
 		grid-template-columns: 1fr 1fr;
-		gap: 12px;
-		margin-top: 12px;
+		gap: 20px;
+		margin-top: 10px;
 		padding-top: 12px;
 		border-top: 1px solid var(--line);
 	}
-	.fuels > div {
+	.fuel {
 		display: flex;
 		flex-direction: column;
-		gap: 2px;
-	}
-	.yesterday,
-	.latest {
+		gap: 3px;
+		padding: 6px 8px;
+		margin: -6px -8px;
+		border-radius: var(--radius-sm);
 		text-decoration: none;
 	}
-	.row {
+	.fuel:active {
+		background: var(--surface-subtle);
+	}
+	.fuel-head {
 		display: flex;
+		align-items: center;
 		justify-content: space-between;
-		align-items: baseline;
+		font-size: 13px;
+		font-weight: 600;
+		color: var(--muted);
+	}
+	.amount {
+		font-size: 24px;
+		font-weight: 700;
+		line-height: 1.15;
+		letter-spacing: -0.02em;
+	}
+	.fuel-delta {
+		font-size: 13px;
+	}
+	.weather-note {
+		margin-top: 4px;
+		padding: 6px 8px;
+		border-radius: 8px;
+		font-size: 12px;
+		line-height: 1.35;
+		font-weight: 400;
+	}
+	.weather-note.note-good {
+		background: var(--note-bg);
+		color: var(--note-ink);
+	}
+	.weather-note.note-over {
+		background: var(--alert-bg);
+		color: var(--alert-ink);
+	}
+	.weather-note strong {
+		font-weight: 600;
+	}
+	.recent {
+		display: grid;
+		grid-template-columns: 1fr;
 		gap: 12px;
+	}
+	.recent.pair {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	}
+	.recent-card {
+		padding: 14px 14px 13px;
+		gap: 4px;
+		text-decoration: none;
+		min-width: 0;
+	}
+	.recent-card h2 {
+		font-size: 11px;
+		letter-spacing: 0.1em;
+	}
+	.mid {
+		font-size: 28px;
+		font-weight: 700;
+		line-height: 1.1;
+		letter-spacing: -0.03em;
+		margin-top: 2px;
+	}
+	.verdict-wrap {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 4px 6px;
+		margin-top: 2px;
+	}
+	.verdict-wrap .pill {
+		font-size: 12px;
+		padding: 2px 8px;
+	}
+	.fuel-dots {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px 10px;
+		margin-top: auto;
+		padding-top: 6px;
+		font-size: 13px;
+		color: var(--muted);
+	}
+	.fuel-dots > span {
+		display: inline-flex;
+		align-items: center;
 	}
 	.key {
 		display: inline-block;
-		width: 9px;
-		height: 9px;
+		width: 8px;
+		height: 8px;
 		border-radius: 2px;
-		margin-right: 6px;
+		margin-right: 5px;
+		flex-shrink: 0;
 	}
 	.key.electricity {
 		background: var(--accent);
@@ -367,7 +578,7 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 4px 16px;
-		margin-top: 8px;
+		margin-top: 6px;
 		font-size: 13px;
 	}
 	.legend .muted {
@@ -378,17 +589,14 @@
 		justify-content: space-between;
 		flex-wrap: wrap;
 		gap: 4px 12px;
-		margin-bottom: 8px;
+		margin-bottom: 6px;
 		font-size: 15px;
 	}
 	.caption b {
 		font-weight: 600;
 		margin-right: 6px;
 	}
-	.good {
-		color: var(--good);
-		font-weight: 600;
-	}
+	.good,
 	.over {
 		font-weight: 600;
 	}
@@ -401,5 +609,6 @@
 		align-items: center;
 		gap: 6px;
 		text-align: center;
+		padding-top: 4px;
 	}
 </style>
