@@ -120,6 +120,7 @@
 			<DaysChart
 				days={data.bars}
 				marks={data.unusual?.marks ?? null}
+				usual={data.unusual?.median ?? null}
 				selected={u.day}
 				href={(d: string) => href(data.fuel, d)}
 			/>

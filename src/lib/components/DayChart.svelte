@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { niceMax, topRoundedBar } from '#lib/charts.ts';
 	import { formatSmallKwh } from '#lib/format.ts';
 
 	/** kWh in each hour (0–23); `typical` drawn as a line behind; `upTo`: the last hour with readings. */
@@ -6,12 +7,14 @@
 		$props();
 
 	const W = 340;
-	const H = 150;
+	const H = 152;
+	const TOP = 16;
 	const PAD = 4;
 	const step = (W - 2 * PAD) / 24;
 	const shown = $derived(hours.slice(0, (upTo ?? 23) + 1));
-	const max = $derived(Math.max(0.1, ...shown, ...(typical ?? [])));
-	const y = (v: number) => H - (v / max) * (H - PAD);
+	const rawMax = $derived(Math.max(0.1, ...shown, ...(typical ?? [])));
+	const max = $derived(niceMax(rawMax, 0.1));
+	const y = (v: number) => H - (v / max) * (H - TOP);
 	/** The typical day as steps, one flat run per hour. */
 	const typicalPath = $derived(
 		typical
@@ -19,9 +22,13 @@
 			.join('')
 	);
 
-	/** The busiest hour, until another's picked. */
+	/** The busiest hour, until another's picked. Resets when switching day/fuel. */
 	const peak = $derived(shown.indexOf(Math.max(...shown)));
 	let picked = $state<number | null>(null);
+	$effect(() => {
+		void hours;
+		picked = null;
+	});
 	const hour = $derived(picked ?? peak);
 	const label = (h: number) => `${String(h).padStart(2, '0')}:00`;
 
@@ -44,22 +51,31 @@
 		aria-label="Use each hour"
 		onpointermove={pick}
 		onpointerdown={pick}
-		onpointerleave={() => (picked = null)}
+		onpointerleave={(e) => {
+			if (e.pointerType === 'mouse') picked = null;
+		}}
 	>
+		{#each [max / 2, max] as tick (tick)}
+			<line class="guide" x1="0" x2={W} y1={y(tick)} y2={y(tick)} />
+		{/each}
 		<line class="grid" x1="0" x2={W} y1={H} y2={H} />
+		<rect class="focus-band" x={PAD + hour * step} y={TOP} width={step} height={H - TOP} rx="2" />
 		{#each shown as v, h (h)}
-			<rect
-				class:on={h === hour}
-				x={PAD + h * step + 1.5}
-				y={y(v)}
-				width={step - 3}
-				height={H - y(v)}
-				rx="1.5"
-			/>
+			{#if v > 0}
+				<path
+					class="bar"
+					class:on={h === hour}
+					d={topRoundedBar(PAD + h * step + 1.5, y(v), step - 3, H - y(v), 2)}
+				/>
+			{/if}
 		{/each}
 		{#if typicalPath}<path class="typical" d={typicalPath} />{/if}
 		{#each [0, 6, 12, 18] as h (h)}
 			<text x={PAD + h * step} y={H + 16}>{label(h)}</text>
+		{/each}
+		<text x={W - PAD} y={H + 16} text-anchor="end">24:00</text>
+		{#each [max / 2, max] as tick (tick)}
+			<text class="tick" aria-hidden="true" x="0" y={y(tick) - 3}>{formatSmallKwh(tick)}</text>
 		{/each}
 	</svg>
 	{#if typical}
@@ -79,7 +95,7 @@
 		gap: 10px;
 		align-items: baseline;
 		font-size: 14px;
-		margin-bottom: 12px;
+		margin-bottom: 10px;
 	}
 	svg {
 		width: 100%;
@@ -90,10 +106,30 @@
 	.grid {
 		stroke: var(--line);
 	}
-	rect {
-		fill: color-mix(in srgb, var(--accent) 55%, transparent);
+	.guide {
+		stroke: var(--line);
+		stroke-dasharray: 2 3;
 	}
-	rect.on {
+	.tick {
+		font-size: 10px;
+		font-weight: 500;
+		fill: var(--muted);
+		paint-order: stroke;
+		stroke: var(--card);
+		stroke-width: 3px;
+		stroke-linejoin: round;
+		pointer-events: none;
+	}
+	.focus-band {
+		fill: var(--surface-subtle);
+		opacity: 0.7;
+		pointer-events: none;
+	}
+	.bar {
+		fill: color-mix(in srgb, var(--accent) 52%, transparent);
+		transition: fill 0.1s ease-out;
+	}
+	.bar.on {
 		fill: var(--accent);
 	}
 	.typical {
@@ -101,6 +137,7 @@
 		stroke: var(--ink);
 		stroke-width: 1.5;
 		stroke-dasharray: 3 3;
+		pointer-events: none;
 	}
 	text {
 		font-size: 11px;
@@ -116,5 +153,10 @@
 	.key span {
 		width: 14px;
 		border-top: 1.5px dashed var(--ink);
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.bar {
+			transition: none;
+		}
 	}
 </style>

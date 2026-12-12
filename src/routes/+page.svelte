@@ -223,6 +223,8 @@
 			<h2>Last 30 days</h2>
 			<StackedBars
 				label="Cost each day"
+				formatTick={formatPounds}
+				reference={h.yesterday.usualPence}
 				bars={h.bars.map((b, i) => ({
 					key: b.day,
 					name: `${formatDay(b.day)}${b.missing ? ', readings missing' : ''}`,
@@ -236,6 +238,9 @@
 			<p class="legend">
 				<span><span class="key electricity"></span>Electricity</span>
 				<span><span class="key gas"></span>Gas</span>
+				{#if h.yesterday.usualPence}
+					<span><span class="key usual"></span>Usual</span>
+				{/if}
 				{#if h.bars.some((b) => b.missing)}
 					<span><span class="key missing"></span>Readings missing</span>
 				{/if}
@@ -249,7 +254,7 @@
 				<div class="caption">
 					<p>
 						<b>{longMonth(on.month)} {on.month.slice(0, 4)}{on.partial ? ' so far' : ''}</b>
-						{watts.format(on.watts!)} W
+						<span class="stat">{watts.format(on.watts!)} W</span>
 					</p>
 					{#if on.yearPence !== null}
 						<p class="muted">about {formatPounds(on.yearPence)} a year</p>
@@ -257,6 +262,7 @@
 				</div>
 				<StackedBars
 					label="Always-on power each month"
+					formatTick={(v: number) => `${watts.format(v)} W`}
 					selected={on.month}
 					onselect={(m: string) => {
 						pickedOn = m;
@@ -278,6 +284,15 @@
 		{/if}
 
 		{#if month}
+			{@const monthTotal = sum([month.electricity, month.gas])}
+			{@const monthRounded = Math.round(monthTotal / 100) * 100}
+			{@const lastYearRounded =
+				month.lastYear !== null ? Math.round(month.lastYear / 100) * 100 : null}
+			{@const monthDelta =
+				lastYearRounded !== null && !month.partial && monthRounded !== lastYearRounded
+					? change(monthRounded, lastYearRounded, 'gbp')
+					: null}
+			{@const monthFuels = fuelEntries({ electricity: month.electricity, gas: month.gas })}
 			<section class="card months">
 				<h2>Month by month</h2>
 				<div class="caption">
@@ -286,14 +301,30 @@
 							{longMonth(month.month)}
 							{month.month.slice(0, 4)}{month.partial ? ' so far' : ''}
 						</b>
-						{formatPounds(sum([month.electricity, month.gas]))}
+						<span class="stat">{formatPounds(monthTotal)}</span>
 					</p>
 					{#if month.lastYear !== null && !month.partial}
-						<p class="muted">a year before {formatPounds(month.lastYear)}</p>
+						<p class="month-compare">
+							{#if monthDelta}
+								<span class="pill {monthDelta.less ? 'good' : 'over'}">{monthDelta.text}</span>
+							{/if}
+							<span class="muted small">a year before {formatPounds(month.lastYear)}</span>
+						</p>
 					{/if}
 				</div>
+				{#if monthFuels.length > 1}
+					<p class="month-split">
+						{#each monthFuels as entry (entry.fuel)}
+							<span>
+								<span class="key {entry.fuel}"></span>{names[entry.fuel]}
+								{formatPounds(entry.pence)}
+							</span>
+						{/each}
+					</p>
+				{/if}
 				<StackedBars
 					label="Cost each month, against a year before"
+					formatTick={formatPounds}
 					selected={month.month}
 					onselect={(m: string) => {
 						picked = m;
@@ -574,6 +605,13 @@
 		border-radius: 0;
 		vertical-align: middle;
 	}
+	.key.usual {
+		width: 14px;
+		height: 0;
+		border-top: 1.5px dashed var(--muted);
+		border-radius: 0;
+		vertical-align: middle;
+	}
 	.legend {
 		display: flex;
 		flex-wrap: wrap;
@@ -587,14 +625,41 @@
 	.caption {
 		display: flex;
 		justify-content: space-between;
+		align-items: center;
 		flex-wrap: wrap;
-		gap: 4px 12px;
-		margin-bottom: 6px;
+		gap: 6px 12px;
+		margin-bottom: 4px;
 		font-size: 15px;
 	}
 	.caption b {
 		font-weight: 600;
 		margin-right: 6px;
+	}
+	.stat {
+		font-weight: 700;
+		font-size: 17px;
+	}
+	.month-compare {
+		display: inline-flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 6px;
+	}
+	.month-compare .pill {
+		font-size: 12px;
+		padding: 2px 8px;
+	}
+	.month-split {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px 14px;
+		font-size: 13px;
+		color: var(--muted);
+		margin-bottom: 4px;
+	}
+	.month-split > span {
+		display: inline-flex;
+		align-items: center;
 	}
 	.good,
 	.over {
