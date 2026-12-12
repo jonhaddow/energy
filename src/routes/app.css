@@ -152,6 +152,10 @@
 		color: var(--muted);
 	}
 
+	.good {
+		color: var(--good);
+	}
+
 	.over {
 		color: var(--over);
 	}

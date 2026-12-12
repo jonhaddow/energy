@@ -100,7 +100,7 @@
 	</form>
 
 	<form class="out" method="POST" action="/logout">
-		<button class="signout">Sign out</button>
+		<button class="signout tap">Sign out</button>
 	</form>
 </main>
 
@@ -192,12 +192,5 @@
 		font-weight: 600;
 		font-size: 16px;
 		cursor: pointer;
-		transition:
-			transform 0.12s ease-out,
-			opacity 0.12s ease-out;
-	}
-	.signout:active {
-		transform: scale(0.985);
-		opacity: 0.85;
 	}
 </style>

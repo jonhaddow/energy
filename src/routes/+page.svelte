@@ -36,7 +36,7 @@
 		const upTo = Number(h.upTo.slice(8));
 		const whole = upTo === totalDays;
 		const days = `${whole ? '' : upTo === 1 ? '1 ' : `1–${upTo} `}${shortMonth(h.month)}`;
-		const dailyPence = upTo > 0 ? now / upTo : null;
+		const dailyPence = h.days > 0 ? now / h.days : null;
 		const elecPence = h.fuels.electricity.now?.pence ?? 0;
 		const gasPence = h.fuels.gas.now?.pence ?? 0;
 		const elecShare = now > 0 && elecPence > 0 && gasPence > 0 ? (elecPence / now) * 100 : null;
@@ -596,10 +596,7 @@
 		font-weight: 600;
 		margin-right: 6px;
 	}
-	.good {
-		color: var(--good);
-		font-weight: 600;
-	}
+	.good,
 	.over {
 		font-weight: 600;
 	}

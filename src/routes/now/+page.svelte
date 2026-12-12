@@ -170,6 +170,11 @@
 		background: var(--surface-subtle);
 		transform: scale(0.92);
 	}
+	@media (prefers-reduced-motion: reduce) {
+		.days a:active {
+			transform: none;
+		}
+	}
 	.headline {
 		display: flex;
 		flex-direction: column;
