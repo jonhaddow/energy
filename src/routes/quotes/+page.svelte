@@ -26,7 +26,7 @@
 
 <main class="page wide">
 	<header>
-		<h1><a class="back" href="/settings" aria-label="Settings">‹</a>Quotes</h1>
+		<h1><a class="back" href="/" aria-label="Home">‹</a>Quotes</h1>
 	</header>
 
 	{#if !data.use}

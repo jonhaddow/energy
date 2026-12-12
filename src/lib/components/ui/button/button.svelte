@@ -6,7 +6,7 @@
 	// Restyled from shadcn-svelte's to the app's look: slightly rounded, semibold, 48px tall.
 	// Pressed, a button shrinks a little and dims, so a tap shows straight away.
 	export const buttonVariants = tv({
-		base: "inline-flex rounded-(--radius) shrink-0 cursor-pointer items-center justify-center gap-2 border-[1.5px] border-transparent font-semibold whitespace-nowrap no-underline select-none transition-[scale,opacity,background-color] duration-100 ease-out outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-[0.97] active:opacity-80 disabled:cursor-not-allowed disabled:opacity-45 disabled:active:scale-100 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+		base: "inline-flex rounded-(--radius-sm) shrink-0 cursor-pointer items-center justify-center gap-2 border-[1.5px] border-transparent font-semibold whitespace-nowrap no-underline select-none transition-[scale,opacity,background-color] duration-100 ease-out outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-[0.97] active:opacity-80 disabled:cursor-not-allowed disabled:opacity-45 disabled:active:scale-100 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
 		variants: {
 			variant: {
 				default: 'bg-primary text-primary-foreground',

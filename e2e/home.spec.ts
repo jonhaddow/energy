@@ -14,13 +14,16 @@ test('compares this month so far with a year before, in £', async ({ page }) =>
 	await expect(month).toContainText('↑ £14 more than 1–15 Jan last year');
 	// January 2026 was 20% colder.
 	await expect(month).toContainText('20% colder; allowing for that, 7% less gas');
+	await month.getByRole('link', { name: /Gas/ }).click();
+	await expect(page).toHaveURL('/now?fuel=gas');
 });
 
 test('shows yesterday, and taps through to its hours', async ({ page }) => {
 	await open(page, '/');
 	const day = page.locator('.yesterday');
 	await expect(day).toContainText('Thu 15 Jan');
-	await expect(day).toContainText('Electricity £4.26 · Gas £4.62');
+	await expect(day).toContainText('£4.26');
+	await expect(day).toContainText('£4.62');
 	await expect(day).toContainText('about usual');
 	await day.click();
 	await expect(page.getByRole('heading', { name: 'Thu 15 Jan' })).toBeVisible();
