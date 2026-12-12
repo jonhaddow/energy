@@ -1,5 +1,5 @@
-/** Clean Y-axis ceiling for a positive maximum value (e.g. 8.9 -> 10, 500 -> 500). */
-const NICE = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
+/** Clean Y-axis ceiling for a positive maximum value; every step has a clean half. */
+const NICE = [1, 2, 4, 6, 8, 10];
 
 export function niceMax(value: number, floor = 1): number {
 	const v = Math.max(floor, value);

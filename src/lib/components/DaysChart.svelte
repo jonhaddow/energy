@@ -23,8 +23,8 @@
 	const H = 128;
 	const TOP = 16;
 	const step = $derived(W / Math.max(1, days.length));
-	const rawMax = $derived(Math.max(0.1, usual ?? 0, ...days.map((d) => d.kwh)));
-	const max = $derived(niceMax(rawMax, 0.1));
+	const rawMax = $derived(Math.max(0.2, usual ?? 0, ...days.map((d) => d.kwh)));
+	const max = $derived(niceMax(rawMax, 0.2));
 	const y = (v: number) => H - (v / max) * (H - TOP);
 </script>
 

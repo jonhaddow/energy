@@ -58,6 +58,7 @@
 	const onMonths = $derived(h?.alwaysOn.filter((m) => m.watts !== null) ?? []);
 	const on = $derived(onMonths.find((m) => m.month === pickedOn) ?? onMonths.at(-1));
 	const watts = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 0 });
+	const formatCostTick = (p: number) => (p % 100 === 0 ? formatPounds(p) : formatPence(p));
 
 	const fuelEntries = (fuels: ByFuel<number | null>) =>
 		FUELS.filter((f) => fuels[f] !== null).map((f) => ({ fuel: f, pence: fuels[f]! }));
@@ -223,7 +224,7 @@
 			<h2>Last 30 days</h2>
 			<StackedBars
 				label="Cost each day"
-				formatTick={formatPounds}
+				formatTick={formatCostTick}
 				reference={h.yesterday.usualPence}
 				bars={h.bars.map((b, i) => ({
 					key: b.day,

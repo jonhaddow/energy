@@ -12,8 +12,8 @@
 	const PAD = 4;
 	const step = (W - 2 * PAD) / 24;
 	const shown = $derived(hours.slice(0, (upTo ?? 23) + 1));
-	const rawMax = $derived(Math.max(0.1, ...shown, ...(typical ?? [])));
-	const max = $derived(niceMax(rawMax, 0.1));
+	const rawMax = $derived(Math.max(0.2, ...shown, ...(typical ?? [])));
+	const max = $derived(niceMax(rawMax, 0.2));
 	const y = (v: number) => H - (v / max) * (H - TOP);
 	/** The typical day as steps, one flat run per hour. */
 	const typicalPath = $derived(
@@ -24,10 +24,9 @@
 
 	/** The busiest hour, until another's picked. Resets when switching day/fuel. */
 	const peak = $derived(shown.indexOf(Math.max(...shown)));
-	let picked = $state<number | null>(null);
-	$effect(() => {
+	let picked = $derived.by<number | null>(() => {
 		void hours;
-		picked = null;
+		return null;
 	});
 	const hour = $derived(picked ?? peak);
 	const label = (h: number) => `${String(h).padStart(2, '0')}:00`;

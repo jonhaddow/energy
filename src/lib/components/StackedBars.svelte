@@ -57,7 +57,6 @@
 	const max = $derived(formatTick ? niceMax(rawMax) : rawMax);
 	const h = (v: number) => (v / max) * (H - TOP);
 	const yOf = (v: number) => H - h(v);
-	const radius = $derived(Math.min(2.5, barW / 2));
 </script>
 
 <svg viewBox="0 0 {W} {H + 20}" role="img" aria-label={label}>
@@ -81,11 +80,11 @@
 			<g class="stack" class:partial={b.partial} class:dim={dimmed} class:chosen={isSelected}>
 				{#if e && g}
 					<rect class="el" x={bx} y={H - e} width={barW} height={e} />
-					<path class="gas" d={topRoundedBar(bx, H - e - g, barW, g, radius)} />
+					<path class="gas" d={topRoundedBar(bx, H - e - g, barW, g)} />
 				{:else if e}
-					<path class="el" d={topRoundedBar(bx, H - e, barW, e, radius)} />
+					<path class="el" d={topRoundedBar(bx, H - e, barW, e)} />
 				{:else if g}
-					<path class="gas" d={topRoundedBar(bx, H - g, barW, g, radius)} />
+					<path class="gas" d={topRoundedBar(bx, H - g, barW, g)} />
 				{/if}
 			</g>
 			{#if b.lastYear}
