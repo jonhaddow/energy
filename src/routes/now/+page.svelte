@@ -31,22 +31,30 @@
 		day === today ? 'Today' : day === addDays(today, -1) ? 'Yesterday' : formatDay(day);
 
 	// Horizontal swipe on the day header or headline card steps between days.
-	let touchStart: { x: number; y: number } | null = null;
+	let touchStart: { id: number; x: number; y: number } | null = null;
 	function onTouchStart(e: TouchEvent) {
+		if (e.touches.length !== 1) {
+			touchStart = null;
+			return;
+		}
 		const t = e.touches[0];
-		touchStart = t ? { x: t.clientX, y: t.clientY } : null;
+		touchStart = { id: t.identifier, x: t.clientX, y: t.clientY };
 	}
 	function onTouchEnd(e: TouchEvent) {
 		const start = touchStart;
 		touchStart = null;
-		const t = e.changedTouches[0];
+		if (!start || e.touches.length > 0) return;
+		const t = Array.from(e.changedTouches).find((c) => c.identifier === start.id);
 		const u = data.use;
-		if (!start || !t || !u) return;
+		if (!t || !u) return;
 		const dx = t.clientX - start.x;
 		const dy = t.clientY - start.y;
 		if (Math.abs(dx) < 56 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
 		const target = dx > 0 ? u.before : u.after;
 		if (target) void goto(href(data.fuel, target));
+	}
+	function onTouchCancel() {
+		touchStart = null;
 	}
 </script>
 
@@ -78,7 +86,13 @@
 		<p class="card empty muted">No readings yet. They’ll appear after a sync with Bright.</p>
 	{:else}
 		{@const u = data.use}
-		<nav class="days" aria-label="Day" ontouchstart={onTouchStart} ontouchend={onTouchEnd}>
+		<nav
+			class="days"
+			aria-label="Day"
+			ontouchstart={onTouchStart}
+			ontouchend={onTouchEnd}
+			ontouchcancel={onTouchCancel}
+		>
 			{#if u.before}<a href={href(data.fuel, u.before)} aria-label="Day before">‹</a>{:else}<span
 				></span>{/if}
 			<h2 class="day-title">{dayName(u.day, u.today)}</h2>
@@ -86,7 +100,12 @@
 				></span>{/if}
 		</nav>
 
-		<section class="card headline" ontouchstart={onTouchStart} ontouchend={onTouchEnd}>
+		<section
+			class="card headline"
+			ontouchstart={onTouchStart}
+			ontouchend={onTouchEnd}
+			ontouchcancel={onTouchCancel}
+		>
 			<div class="headline-top">
 				<p class="big">{formatSmallKwh(u.kwh)}</p>
 				{#if u.pence !== null}
@@ -275,9 +294,10 @@
 	}
 	.headline-top {
 		display: flex;
+		flex-wrap: wrap;
 		justify-content: space-between;
 		align-items: baseline;
-		gap: 12px;
+		gap: 4px 12px;
 	}
 	.big {
 		font-size: 46px;
@@ -285,6 +305,7 @@
 		line-height: 1.05;
 		letter-spacing: -0.04em;
 		color: var(--accent);
+		white-space: nowrap;
 	}
 	.cost {
 		font-size: 24px;
