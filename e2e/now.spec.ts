@@ -24,10 +24,16 @@ test('compares this week with a typical one, and marks unusual days', async ({ p
 	await expect(page.getByText('under half the usual day (12.0 kWh)')).toBeVisible();
 	await page.getByRole('link', { name: 'Thu 1 Jan' }).click();
 	await expect(page.getByRole('heading', { name: 'Thu 1 Jan' })).toBeVisible();
-	await expect(page.getByText('2.4 kWh', { exact: true })).toBeVisible();
+	await expect(page.locator('.headline')).toContainText('2.4 kWh');
+	// Switching fuel preserves the chosen day, and Latest jumps back.
+	await page.getByRole('navigation', { name: 'Fuel' }).getByRole('link', { name: 'Gas' }).click();
+	await expect(page.getByRole('heading', { name: 'Thu 1 Jan' })).toBeVisible();
+	await page.getByRole('link', { name: /Latest/ }).click();
+	await expect(page.getByRole('heading', { name: 'Thu 15 Jan' })).toBeVisible();
 });
 
 test('shows gas', async ({ page }) => {
 	await open(page, '/now?fuel=gas');
-	await expect(page.getByText('72.0 kWh', { exact: true })).toBeVisible();
+	await expect(page.locator('.headline')).toContainText('72.0 kWh');
+	await expect(page.locator('.week')).toContainText('About the same as a typical week so far');
 });

@@ -65,6 +65,7 @@ export const load: PageServerLoad = async ({ url, locals }) => {
 		fuel,
 		use: {
 			day,
+			lastWhole,
 			today: dayOf(Math.floor(Date.now() / 1000)),
 			/** Only partly in: readings up to this UK hour. */
 			upTo,
