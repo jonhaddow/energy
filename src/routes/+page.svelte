@@ -152,8 +152,8 @@
 										{w.colder < 0 ? 'milder' : 'colder'}; allowing for that,
 										<strong>
 											{formatPercent(w.change)}
-											{w.change < 0 ? 'less' : 'more'} gas
-										</strong>
+											{w.change < 0 ? 'less' : 'more'} kWh
+										</strong> used
 									</span>
 								{/if}
 							{:else}

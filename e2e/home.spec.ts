@@ -13,7 +13,7 @@ test('compares this month so far with a year before, in £', async ({ page }) =>
 	// A year before: 15/31 of January's history, at the same prices: £106.65.
 	await expect(month).toContainText('↑ £14 more than 1–15 Jan last year');
 	// January 2026 was 20% colder.
-	await expect(month).toContainText('20% colder; allowing for that, 7% less gas');
+	await expect(month).toContainText('20% colder; allowing for that, 7% less kWh used');
 	await month.getByRole('link', { name: /Gas/ }).click();
 	await expect(page).toHaveURL('/now?fuel=gas');
 });
