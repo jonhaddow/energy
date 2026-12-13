@@ -18,34 +18,12 @@ test('compares this month so far with a year before, in £', async ({ page }) =>
 	await expect(page).toHaveURL('/now?fuel=gas');
 });
 
-test('shows yesterday, and taps through to its hours', async ({ page }) => {
-	await open(page, '/');
-	const day = page.locator('.yesterday');
-	await expect(day).toContainText('Thu 15 Jan');
-	await expect(day).toContainText('£4.26');
-	await expect(day).toContainText('£4.62');
-	await expect(day).toContainText('about usual');
-	await day.click();
-	await expect(page.getByRole('heading', { name: 'Thu 15 Jan' })).toBeVisible();
-});
-
 test('shows a month from the chart', async ({ page }) => {
 	await open(page, '/');
 	const caption = page.locator('.months .caption');
 	await expect(caption).toContainText('January 2026 £218');
 	await page.getByRole('button', { name: 'March 2025' }).click();
 	await expect(caption).toContainText('March 2025');
-});
-
-test('shows the newest day so far, and taps through to it', async ({ page }) => {
-	await open(page, '/');
-	const day = page.locator('.latest');
-	await expect(day).toContainText('Fri 16 Jan so far');
-	await expect(day).toContainText('readings up to 06:00');
-	// 3 kWh × 24.86p + 18 × 6p, and a quarter of each standing charge.
-	await expect(day).toContainText('£2.03');
-	await day.click();
-	await expect(page.getByRole('heading', { name: 'Fri 16 Jan' })).toBeVisible();
 });
 
 test('marks days with readings missing', async ({ page }) => {

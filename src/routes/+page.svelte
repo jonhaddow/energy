@@ -2,9 +2,9 @@
 	import type { PageProps } from './$types';
 	import StackedBars from '#lib/components/StackedBars.svelte';
 	import { MONTHS, daysInMonth, formatDay } from '#lib/dates.ts';
-	import { formatHalfHours, formatPence, formatPounds, formatPercent } from '#lib/format.ts';
-	import { verdict, type Use } from '#lib/home.ts';
-	import { FUELS, byFuel, type ByFuel } from '#lib/fuels.ts';
+	import { formatPence, formatPounds, formatPercent } from '#lib/format.ts';
+	import type { Use } from '#lib/home.ts';
+	import { FUELS, type ByFuel } from '#lib/fuels.ts';
 
 	let { data }: PageProps = $props();
 
@@ -62,9 +62,6 @@
 
 	const fuelEntries = (fuels: ByFuel<number | null>) =>
 		FUELS.filter((f) => fuels[f] !== null).map((f) => ({ fuel: f, pence: fuels[f]! }));
-
-	const verdictTone = (v: ReturnType<typeof verdict>) =>
-		v === 'less than usual' ? 'good' : v === 'more than usual' ? 'over' : 'neutral';
 </script>
 
 <svelte:head>
@@ -114,11 +111,19 @@
 				</div>
 				<p class="big">{formatPounds(top.now)}</p>
 				{#if top.before !== null}
-					{@const c = change(top.now, top.before, 'gbp')}
-					<p class="delta-line">
-						<span class="pill {c.less ? 'good' : 'over'}">{c.text}</span>
-						<span class="muted">than {top.days} last year</span>
-					</p>
+					{@const same = Math.round(Math.abs(top.now - top.before) / 100) === 0}
+					{#if same}
+						<p class="delta-line">
+							<span class="pill neutral">About the same</span>
+							<span class="muted">as {top.days} last year</span>
+						</p>
+					{:else}
+						{@const c = change(top.now, top.before, 'gbp')}
+						<p class="delta-line">
+							<span class="pill {c.less ? 'good' : 'over'}">{c.text}</span>
+							<span class="muted">than {top.days} last year</span>
+						</p>
+					{/if}
 				{/if}
 				{#if top.elecShare !== null}
 					<div class="split-bar" aria-hidden="true">
@@ -158,66 +163,6 @@
 					{/each}
 				</div>
 			</section>
-		{/if}
-
-		{@const l = h.latest}
-		{@const y = h.yesterday}
-		{#if l || y.pence !== null}
-			<div class="recent" class:pair={Boolean(l && y.pence !== null)}>
-				{#if l}
-					<a class="card recent-card latest tap" href="/now?day={l.day}">
-						<div class="card-top">
-							<h2>{l.day === data.today ? 'Today' : formatDay(l.day)} so far</h2>
-							<span class="chev" aria-hidden="true">›</span>
-						</div>
-						<p class="mid">{formatPence(l.pence)}</p>
-						<p class="muted small">readings up to {String(l.upTo).padStart(2, '0')}:00</p>
-						<p class="fuel-dots">
-							{#each fuelEntries(l.fuels) as entry (entry.fuel)}
-								<span>
-									<span class="key {entry.fuel}"></span><span class="sr-only">
-										{names[entry.fuel]}
-									</span>{formatPence(entry.pence)}
-								</span>
-							{/each}
-						</p>
-					</a>
-				{/if}
-
-				{#if y.pence !== null}
-					{@const yFuels = fuelEntries(byFuel((f) => y.fuels[f]?.pence ?? null))}
-					<a class="card recent-card yesterday tap" href="/now?day={y.day}">
-						<div class="card-top">
-							<h2>{formatDay(y.day)}</h2>
-							<span class="chev" aria-hidden="true">›</span>
-						</div>
-						<p class="mid">{formatPence(y.pence)}</p>
-						{#if y.usualPence}
-							{@const v = verdict(y.pence, y.usualPence)}
-							<div class="verdict-wrap">
-								<span class="pill {verdictTone(v)}">{v}</span>
-								{#if v !== 'about usual'}
-									<span class="muted small">usually {formatPence(y.usualPence)}</span>
-								{/if}
-							</div>
-						{/if}
-						<p class="fuel-dots">
-							{#each yFuels as entry (entry.fuel)}
-								<span>
-									<span class="key {entry.fuel}"></span><span class="sr-only">
-										{names[entry.fuel]}
-									</span>{formatPence(entry.pence)}
-								</span>
-							{/each}
-						</p>
-						{#if y.missing > 0}
-							<p class="small over">
-								Bright is missing {formatHalfHours(y.missing)} of readings, so this is low.
-							</p>
-						{/if}
-					</a>
-				{/if}
-			</div>
 		{/if}
 
 		<section class="card days-card">
@@ -530,55 +475,6 @@
 	.weather-note strong {
 		font-weight: 600;
 	}
-	.recent {
-		display: grid;
-		grid-template-columns: 1fr;
-		gap: 12px;
-	}
-	.recent.pair {
-		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-	}
-	.recent-card {
-		padding: 14px 14px 13px;
-		gap: 4px;
-		text-decoration: none;
-		min-width: 0;
-	}
-	.recent-card h2 {
-		font-size: 11px;
-		letter-spacing: 0.1em;
-	}
-	.mid {
-		font-size: 28px;
-		font-weight: 700;
-		line-height: 1.1;
-		letter-spacing: -0.03em;
-		margin-top: 2px;
-	}
-	.verdict-wrap {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 4px 6px;
-		margin-top: 2px;
-	}
-	.verdict-wrap .pill {
-		font-size: 12px;
-		padding: 2px 8px;
-	}
-	.fuel-dots {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 4px 10px;
-		margin-top: auto;
-		padding-top: 6px;
-		font-size: 13px;
-		color: var(--muted);
-	}
-	.fuel-dots > span {
-		display: inline-flex;
-		align-items: center;
-	}
 	.key {
 		display: inline-block;
 		width: 8px;
@@ -689,7 +585,7 @@
 			grid-column: 1 / -1;
 		}
 		main.wide > footer {
-			grid-row: 5;
+			grid-row: 4;
 		}
 		main.wide > .month {
 			grid-column: 1;
@@ -699,17 +595,13 @@
 			grid-column: 2;
 			grid-row: 2;
 		}
-		main.wide > .recent {
+		main.wide > .always-on {
 			grid-column: 1;
 			grid-row: 3;
 		}
-		main.wide > .always-on {
-			grid-column: 1;
-			grid-row: 4;
-		}
 		main.wide > .months {
 			grid-column: 2;
-			grid-row: 3 / span 2;
+			grid-row: 3;
 		}
 	}
 </style>
