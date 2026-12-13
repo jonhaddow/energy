@@ -5,11 +5,14 @@
 	import type { SubmitFunction } from '$app/forms';
 	import { enhance } from '$app/forms';
 	import { formatDate, formatMonths } from '#lib/dates.ts';
+	import { createConfirm, createToast } from '#lib/feedback.svelte.ts';
 	import { removing } from '#lib/removing.svelte.ts';
 	import { formatKwh, formatPounds } from '#lib/format.ts';
 
 	let { data, form }: PageProps = $props();
 	const removed = removing<number>();
+	const confirm = createConfirm<number>();
+	const toast = createToast();
 
 	const visibleQuotes = $derived(data.quotes.filter((q) => !removed.has(q.id)));
 	const maxTotal = $derived(
@@ -21,25 +24,8 @@
 			: null
 	);
 
-	let showAdd = $state(false);
-	const addOpen = $derived(showAdd || Boolean(form?.error) || visibleQuotes.length === 0);
-
-	// Two-tap inline confirm for removing a quote.
-	let confirming = $state<number | null>(null);
-	let confirmTimer: ReturnType<typeof setTimeout> | undefined;
-	function armRemove(id: number) {
-		clearTimeout(confirmTimer);
-		confirming = id;
-		confirmTimer = setTimeout(() => (confirming = null), 4000);
-	}
-
-	let toast = $state<string | null>(null);
-	let toastTimer: ReturnType<typeof setTimeout> | undefined;
-	function showToast(msg: string) {
-		clearTimeout(toastTimer);
-		toast = msg;
-		toastTimer = setTimeout(() => (toast = null), 2600);
-	}
+	let showAdd = $state<boolean | null>(null);
+	const addOpen = $derived(visibleQuotes.length === 0 || (showAdd ?? Boolean(form?.error)));
 
 	const onAdd: SubmitFunction =
 		() =>
@@ -47,19 +33,18 @@
 			await update();
 			if (result.type === 'success') {
 				showAdd = false;
-				showToast('Quote added');
+				toast.show('Quote added');
 			}
 		};
 
 	function onRemove(id: number): SubmitFunction {
 		const submit = removed.submit(id);
 		return (input) => {
-			confirming = null;
-			clearTimeout(confirmTimer);
+			confirm.clear();
 			const done = submit(input);
 			return async (res) => {
 				if (typeof done === 'function') await done(res);
-				if (res.result.type === 'success') showToast('Quote removed');
+				if (res.result.type === 'success') toast.show('Quote removed');
 			};
 		};
 	}
@@ -159,7 +144,7 @@
 							</div>
 							<div class="right">
 								<strong class="total">{formatPounds(q.cost.total)}</strong>
-								{#if confirming === q.id}
+								{#if confirm.is(q.id)}
 									<form method="POST" action="?/remove" use:enhance={onRemove(q.id)}>
 										<input type="hidden" name="id" value={q.id} />
 										<button class="confirm-remove tap" aria-label="Confirm remove {q.name}">
@@ -171,7 +156,7 @@
 										type="button"
 										class="remove tap"
 										aria-label="Remove {q.name}"
-										onclick={() => armRemove(q.id)}
+										onclick={() => confirm.arm(q.id)}
 									>
 										Remove
 									</button>
@@ -234,7 +219,7 @@
 	</form>
 </main>
 
-<Toast message={toast} />
+<Toast message={toast.message} />
 
 <style>
 	header {

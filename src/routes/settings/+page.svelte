@@ -5,11 +5,14 @@
 	import type { SubmitFunction } from '$app/forms';
 	import { enhance } from '$app/forms';
 	import { formatDate } from '#lib/dates.ts';
+	import { createConfirm, createToast } from '#lib/feedback.svelte.ts';
 	import { removing } from '#lib/removing.svelte.ts';
-	import { THEMES, type Theme } from '#lib/theme.ts';
+	import { THEME_COLOURS, THEMES, themeOf, type Theme } from '#lib/theme.ts';
 
 	let { data, form }: PageProps = $props();
 	const removed = removing<string>();
+	const confirm = createConfirm<string>();
+	const toast = createToast();
 	const key = (t: { fuel: string; from: string }) => `${t.fuel}-${t.from}`;
 
 	const fuels = [
@@ -22,24 +25,26 @@
 	const pence = (p: number) => `${p.toLocaleString('en-GB', { maximumFractionDigits: 3 })}p`;
 
 	let theme = $derived(data.theme);
-	let showAdd = $state(false);
-	const addOpen = $derived(showAdd || Boolean(form?.error) || data.tariffs.length === 0);
+	let showAdd = $state<boolean | null>(null);
+	const addOpen = $derived(data.tariffs.length === 0 || (showAdd ?? Boolean(form?.error)));
 
-	// Two-tap inline confirm for removing a tariff.
-	let confirming = $state<string | null>(null);
-	let confirmTimer: ReturnType<typeof setTimeout> | undefined;
-	function armRemove(k: string) {
-		clearTimeout(confirmTimer);
-		confirming = k;
-		confirmTimer = setTimeout(() => (confirming = null), 4000);
-	}
-
-	let toast = $state<string | null>(null);
-	let toastTimer: ReturnType<typeof setTimeout> | undefined;
-	function showToast(msg: string) {
-		clearTimeout(toastTimer);
-		toast = msg;
-		toastTimer = setTimeout(() => (toast = null), 2600);
+	function applyThemeDom(next: Theme) {
+		document.documentElement.dataset.theme = next;
+		for (const el of document.head.querySelectorAll('meta[name="theme-color"]')) el.remove();
+		const specs =
+			next === 'system'
+				? (['light', 'dark'] as const).map((s) => ({
+						media: `(prefers-color-scheme: ${s})`,
+						content: THEME_COLOURS[s]
+					}))
+				: [{ media: null, content: THEME_COLOURS[next] }];
+		for (const { media, content } of specs) {
+			const meta = document.createElement('meta');
+			meta.name = 'theme-color';
+			if (media) meta.media = media;
+			meta.content = content;
+			document.head.append(meta);
+		}
 	}
 
 	const onSavePrices: SubmitFunction =
@@ -48,7 +53,7 @@
 			await update();
 			if (result.type === 'success') {
 				showAdd = false;
-				showToast('Prices saved');
+				toast.show('Prices saved');
 			}
 		};
 
@@ -56,31 +61,34 @@
 		() =>
 		async ({ result, update }) => {
 			await update();
-			if (result.type === 'success') showToast('Location saved');
+			if (result.type === 'success') toast.show('Location saved');
 		};
 
 	function onRemove(k: string): SubmitFunction {
 		const submit = removed.submit(k);
 		return (input) => {
-			confirming = null;
-			clearTimeout(confirmTimer);
+			confirm.clear();
 			const done = submit(input);
 			return async (res) => {
 				if (typeof done === 'function') await done(res);
-				if (res.result.type === 'success') showToast('Price removed');
+				if (res.result.type === 'success') toast.show('Price removed');
 			};
 		};
 	}
 
-	function pickTheme(next: Theme): SubmitFunction {
-		return () => {
-			theme = next;
-			document.documentElement.dataset.theme = next;
-			return async ({ update }) => {
-				await update({ reset: false });
-			};
+	const pickTheme: SubmitFunction = ({ formData }) => {
+		const prev = theme;
+		const next = themeOf(String(formData.get('theme') ?? ''));
+		theme = next;
+		applyThemeDom(next);
+		return async ({ result, update }) => {
+			if (result.type !== 'success') {
+				theme = prev;
+				applyThemeDom(prev);
+			}
+			await update({ reset: false });
 		};
-	}
+	};
 </script>
 
 <svelte:head>
@@ -120,7 +128,7 @@
 								<span class="muted small">From {formatDate(t.from)}</span>
 								<span>{pence(t.unitPence)}/kWh · {pence(t.standingPence)}/day</span>
 							</div>
-							{#if confirming === k}
+							{#if confirm.is(k)}
 								<form method="POST" action="?/remove" use:enhance={onRemove(k)}>
 									<input type="hidden" name="fuel" value={t.fuel} />
 									<input type="hidden" name="from" value={t.from} />
@@ -136,7 +144,7 @@
 									type="button"
 									class="remove tap"
 									aria-label="Remove {f.label} from {formatDate(t.from)}"
-									onclick={() => armRemove(k)}
+									onclick={() => confirm.arm(k)}
 								>
 									Remove
 								</button>
@@ -185,21 +193,20 @@
 
 	<section class="card appearance">
 		<h2>Appearance</h2>
-		<div class="segments" role="group" aria-label="Theme">
+		<form
+			method="POST"
+			action="?/theme"
+			class="segments"
+			role="group"
+			aria-label="Theme"
+			use:enhance={pickTheme}
+		>
 			{#each THEMES as t (t)}
-				<form method="POST" action="?/theme" use:enhance={pickTheme(t)}>
-					<input type="hidden" name="theme" value={t} />
-					<button
-						type="submit"
-						class="theme-opt"
-						aria-pressed={theme === t}
-						class:active={theme === t}
-					>
-						{themeLabels[t]}
-					</button>
-				</form>
+				<button type="submit" name="theme" value={t} aria-pressed={theme === t}>
+					{themeLabels[t]}
+				</button>
 			{/each}
-		</div>
+		</form>
 	</section>
 
 	<form class="card place" method="POST" action="?/location" use:enhance={onSaveLocation}>
@@ -221,7 +228,7 @@
 	</form>
 </main>
 
-<Toast message={toast} />
+<Toast message={toast.message} />
 
 <style>
 	header {
@@ -341,28 +348,5 @@
 	}
 	.add {
 		gap: 14px;
-	}
-	.appearance .segments form {
-		display: contents;
-	}
-	.theme-opt {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		min-height: 40px;
-		border: 0;
-		border-radius: calc(var(--radius-sm) - 3px);
-		background: transparent;
-		font-weight: 600;
-		font-size: 15px;
-		color: var(--muted);
-		cursor: pointer;
-		transition:
-			background-color 0.15s ease-out,
-			color 0.15s ease-out;
-	}
-	.theme-opt.active {
-		background: var(--accent);
-		color: var(--on-accent);
 	}
 </style>

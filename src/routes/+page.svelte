@@ -688,6 +688,9 @@
 		main.wide > footer {
 			grid-column: 1 / -1;
 		}
+		main.wide > footer {
+			grid-row: 5;
+		}
 		main.wide > .month {
 			grid-column: 1;
 			grid-row: 2;

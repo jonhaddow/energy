@@ -287,6 +287,8 @@
 		justify-content: center;
 		gap: 6px;
 		min-height: 40px;
+		border: 0;
+		background: transparent;
 		/* Inside the track's padding. */
 		border-radius: calc(var(--radius-sm) - 3px);
 		font-weight: 600;
@@ -315,6 +317,7 @@
 
 	/* The chosen one: amber. */
 	.segments > [aria-current='page'],
+	.segments > [aria-pressed='true'],
 	.segments > :has(input:checked) {
 		background: var(--accent);
 		color: var(--on-accent);

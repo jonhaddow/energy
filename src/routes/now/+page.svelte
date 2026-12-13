@@ -228,6 +228,7 @@
 		display: flex;
 		justify-content: space-between;
 		align-items: center;
+		gap: 12px;
 		min-height: 36px;
 	}
 	.latest-pill {
