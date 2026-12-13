@@ -43,7 +43,7 @@
 			meta.name = 'theme-color';
 			if (media) meta.media = media;
 			meta.content = content;
-			document.head.append(meta);
+			document.head.appendChild(meta);
 		}
 	}
 
