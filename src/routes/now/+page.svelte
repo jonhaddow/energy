@@ -65,7 +65,11 @@
 <main class="page wide" class:gas={data.fuel === 'gas'}>
 	<header>
 		<div class="top-row">
-			<h1><a class="back" href="/" aria-label="Home">‹</a>Day by day</h1>
+			<h1>
+				<a class="back" href="/" aria-label="Home">
+					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
+				</a>Day by day
+			</h1>
 			{#if data.use && data.use.day < data.use.lastWhole}
 				<a class="latest-pill tap" href={href(data.fuel)}>Latest ›</a>
 			{/if}

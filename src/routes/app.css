@@ -85,8 +85,8 @@
 	.page {
 		max-width: 480px;
 		margin: 0 auto;
-		/* Below the iPhone's status bar: the app runs full screen (viewport-fit=cover). */
-		padding: calc(20px + env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom));
+		/* Clear the iPhone status bar and iOS's top scroll-edge blur (viewport-fit=cover). */
+		padding: calc(32px + env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom));
 		display: flex;
 		flex-direction: column;
 		gap: 14px;
@@ -99,16 +99,22 @@
 		justify-content: center;
 		width: 34px;
 		height: 34px;
-		margin: -8px 4px -8px -8px;
+		margin: -8px 4px -8px -10px;
 		border-radius: var(--radius-sm);
-		font-size: 26px;
-		line-height: 1;
-		letter-spacing: 0;
 		text-decoration: none;
-		vertical-align: middle;
 		transition:
 			background-color 0.12s ease-out,
 			transform 0.12s ease-out;
+	}
+
+	.back svg {
+		width: 20px;
+		height: 20px;
+		fill: none;
+		stroke: currentColor;
+		stroke-width: 2.25;
+		stroke-linecap: round;
+		stroke-linejoin: round;
 	}
 
 	.back:active {
@@ -128,6 +134,8 @@
 	/* A wordmark rather than a headline. */
 	h1 {
 		margin: 0;
+		display: flex;
+		align-items: center;
 		font-size: 15px;
 		font-weight: 700;
 		text-transform: uppercase;

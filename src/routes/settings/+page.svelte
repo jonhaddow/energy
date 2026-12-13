@@ -97,7 +97,11 @@
 
 <main class="page wide">
 	<header>
-		<h1><a class="back" href="/" aria-label="Home">‹</a>Settings</h1>
+		<h1>
+			<a class="back" href="/" aria-label="Home">
+				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
+			</a>Settings
+		</h1>
 	</header>
 
 	<section class="card prices">
