@@ -1,5 +1,5 @@
-// The home page: this month so far against a year before, yesterday against a
-// usual day, the last 30 days and the last 12 months, in £ for both fuels.
+// The home page: this month so far against a year before, the last 30 days,
+// always-on power, and the last 12 months, in £ for both fuels.
 import { addDays, daysInMonth, halfHoursIn } from './dates.ts';
 import { addMonths, type MonthUse, type Price } from './usage.ts';
 import { FUELS, byFuel, type ByFuel, type Fuel } from './fuels.ts';
@@ -14,8 +14,6 @@ export type HomeInput = {
 	days: ByFuel<Map<string, number>>;
 	/** Each day's electricity half hours with a real reading, and the smallest (Wh). */
 	halves: Map<string, { real: number; lowWh: number | null }>;
-	/** The newest day, when it's only partly in: readings up to this UK hour (1–23). */
-	latest: { day: string; upTo: number } | null;
 	/** The first day with a gas reading, if any. */
 	gasFrom: string | null;
 	/** Oldest first. */
@@ -24,9 +22,6 @@ export type HomeInput = {
 	/** Heating degree days each day that has a temperature. */
 	degreeDays: Map<string, number>;
 };
-
-/** Yesterday is "about usual" within this much of the usual day. */
-const USUAL = 0.15;
 
 /** YYYY-MM-DD from `from` to `to`. */
 export function daysBetween(from: string, to: string) {
@@ -50,7 +45,7 @@ const median = (values: number[]) => {
 };
 
 export function home(input: HomeInput) {
-	const { lastWhole, days, halves, latest, gasFrom, prices, months, degreeDays } = input;
+	const { lastWhole, days, halves, gasFrom, prices, months, degreeDays } = input;
 
 	// Bright stores a missing reading as 0, so a day has readings when it has
 	// some electricity. Gas can really be 0 (away in summer), so it counts from
@@ -60,10 +55,10 @@ export function home(input: HomeInput) {
 		(fuel === 'electricity' || (!!gasFrom && day >= gasFrom));
 
 	const priceOn = (fuel: Fuel, day: string) => prices[fuel].findLast((p) => p.from <= day);
-	/** A day's cost: `share` of the standing charge for a day only partly in. */
-	const pence = (fuel: Fuel, day: string, kwh: number, share = 1) => {
+	/** A day's cost, in pence. */
+	const pence = (fuel: Fuel, day: string, kwh: number) => {
 		const p = priceOn(fuel, day);
-		return p ? kwh * p.unitPence + p.standingPence * share : null;
+		return p ? kwh * p.unitPence + p.standingPence : null;
 	};
 
 	/**
@@ -125,25 +120,19 @@ export function home(input: HomeInput) {
 				}
 			: null;
 
-	// Yesterday against the median of the 28 days before with the same fuels.
+	// Usual day: the median of the 28 days before with the same fuels.
 	const inUse = FUELS.filter((f) => has(f, lastWhole));
 	const dayTotal = (day: string) => {
 		if (!inUse.every((f) => has(f, day))) return null;
 		const ps = inUse.map((f) => pence(f, day, days[f].get(day) ?? 0));
 		return ps.every((p) => p !== null) ? ps.reduce((a, b) => a + b, 0) : null;
 	};
-	const yesterday = {
-		day: lastWhole,
-		missing: missing(lastWhole),
-		fuels: byFuel((f) => over(f, [lastWhole])),
-		pence: dayTotal(lastWhole),
-		usualPence: median(
-			daysBetween(addDays(lastWhole, -28), addDays(lastWhole, -1))
-				.filter((d) => missing(d) === 0)
-				.map(dayTotal)
-				.filter((p) => p !== null)
-		)
-	};
+	const usualPence = median(
+		daysBetween(addDays(lastWhole, -28), addDays(lastWhole, -1))
+			.filter((d) => missing(d) === 0)
+			.map(dayTotal)
+			.filter((p) => p !== null)
+	);
 
 	const bars = daysBetween(addDays(lastWhole, -29), lastWhole).map((day) => ({
 		day,
@@ -153,16 +142,6 @@ export function home(input: HomeInput) {
 		gas: has('gas', day) ? pence('gas', day, days.gas.get(day) ?? 0) : null,
 		missing: missing(day) > 0
 	}));
-
-	// The newest day so far, with the standing charge for the hours in.
-	let newest = null;
-	if (latest && has('electricity', latest.day)) {
-		const { day, upTo } = latest;
-		const fuels = byFuel((f) =>
-			has(f, day) ? pence(f, day, days[f].get(day) ?? 0, upTo / 24) : null
-		);
-		newest = { day, upTo, fuels, pence: FUELS.reduce((s, f) => s + (fuels[f] ?? 0), 0) };
-	}
 
 	// The 12 months to this one, each with the same fuels a year before.
 	const monthOf = (fuel: Fuel, m: string) => months[fuel].find((u) => u.month === m);
@@ -207,16 +186,9 @@ export function home(input: HomeInput) {
 		days: soFarDays.length,
 		fuels,
 		weather,
-		latest: newest,
-		yesterday,
+		usualPence,
 		bars,
 		year,
 		alwaysOn
 	};
-}
-
-/** "about usual", "more than usual" or "less than usual". */
-export function verdict(pence: number, usual: number) {
-	const c = pence / usual - 1;
-	return Math.abs(c) <= USUAL ? 'about usual' : c > 0 ? 'more than usual' : 'less than usual';
 }
