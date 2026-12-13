@@ -120,9 +120,17 @@
 			<DaysChart
 				days={data.bars}
 				marks={data.unusual?.marks ?? null}
+				usual={data.unusual?.median ?? null}
 				selected={u.day}
 				href={(d: string) => href(data.fuel, d)}
 			/>
+			{#if data.unusual?.median}
+				<p class="key muted">
+					<span class="usual-key" aria-hidden="true"></span> Usual day ({formatSmallKwh(
+						data.unusual.median
+					)})
+				</p>
+			{/if}
 			{#if data.unusual?.marks.size}
 				<p class="muted small">
 					<span class="dot high" aria-hidden="true"></span> Unusually high,
@@ -224,5 +232,15 @@
 	}
 	.dot.low {
 		background: var(--good);
+	}
+	.key {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		font-size: 13px;
+	}
+	.usual-key {
+		width: 14px;
+		border-top: 1.5px dashed var(--muted);
 	}
 </style>
