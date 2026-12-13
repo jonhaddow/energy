@@ -62,7 +62,7 @@
 	<title>Now · Energy</title>
 </svelte:head>
 
-<main class="page" class:gas={data.fuel === 'gas'}>
+<main class="page wide" class:gas={data.fuel === 'gas'}>
 	<header>
 		<div class="top-row">
 			<h1><a class="back" href="/" aria-label="Home">‹</a>Day by day</h1>
@@ -137,7 +137,7 @@
 			{/if}
 		</section>
 
-		<section class="card chart">
+		<section class="card chart hourly">
 			<h2>Hour by hour</h2>
 			<DayChart hours={u.hours} typical={u.typical} upTo={u.upTo} />
 			{#if u.typical}
@@ -186,7 +186,7 @@
 			{/if}
 		</section>
 
-		<section class="card chart">
+		<section class="card chart thirty">
 			<h2>Last 30 days</h2>
 			<DaysChart
 				days={data.bars}
@@ -369,5 +369,38 @@
 	.usual-key {
 		width: 14px;
 		border-top: 1.5px dashed var(--muted);
+	}
+	@media (min-width: 960px) {
+		main.wide {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+			align-items: start;
+		}
+		main.wide > header {
+			grid-column: 1 / -1;
+			flex-direction: row;
+			justify-content: space-between;
+			align-items: center;
+		}
+		main.wide > header .segments {
+			width: 280px;
+		}
+		main.wide > .days,
+		main.wide > .empty,
+		main.wide > .thirty {
+			grid-column: 1 / -1;
+		}
+		main.wide > .headline {
+			grid-column: 1;
+			grid-row: 3;
+		}
+		main.wide > .week {
+			grid-column: 1;
+			grid-row: 4;
+		}
+		main.wide > .hourly {
+			grid-column: 2;
+			grid-row: 3 / span 2;
+		}
 	}
 </style>
