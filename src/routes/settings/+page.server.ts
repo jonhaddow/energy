@@ -2,6 +2,7 @@ import { fail } from '@sveltejs/kit';
 import type { Fuel } from '#lib/server/db/schema.ts';
 import { allTariffs, readTariffForm, removeTariff, saveTariff } from '#lib/server/tariffs.ts';
 import { findPlace, getLocation, saveLocation } from '#lib/server/weather.ts';
+import { THEME_COOKIE, themeOf } from '#lib/theme.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals }) => {
@@ -25,5 +26,15 @@ export const actions: Actions = {
 	remove: async ({ request, locals }) => {
 		const form = await request.formData();
 		await removeTariff(locals.db, form.get('fuel') as Fuel, String(form.get('from')));
+	},
+	theme: async ({ request, cookies, url }) => {
+		const theme = themeOf(String((await request.formData()).get('theme') ?? ''));
+		cookies.set(THEME_COOKIE, theme, {
+			path: '/',
+			maxAge: 60 * 60 * 24 * 365,
+			sameSite: 'lax',
+			httpOnly: false,
+			secure: url.protocol === 'https:'
+		});
 	}
 };

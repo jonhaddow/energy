@@ -26,6 +26,8 @@ test('prices a quote on our year of use, against what we pay now', async ({ page
 	const quote = page.getByRole('listitem').filter({ hasText: 'Cheap Fixed' });
 	await expect(quote).toContainText('£1,095');
 	await expect(quote).toContainText('£209 less a year');
+	await expect(quote).toContainText('Best deal');
 	await page.getByRole('button', { name: 'Remove Cheap Fixed' }).click();
+	await page.getByRole('button', { name: 'Confirm remove Cheap Fixed' }).click();
 	await expect(quote).toBeHidden();
 });

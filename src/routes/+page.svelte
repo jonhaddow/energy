@@ -71,7 +71,7 @@
 	<title>Energy</title>
 </svelte:head>
 
-<main class="page">
+<main class="page wide">
 	<header>
 		<h1>Energy</h1>
 		<div class="header-actions">
@@ -220,7 +220,7 @@
 			</div>
 		{/if}
 
-		<section class="card">
+		<section class="card days-card">
 			<h2>Last 30 days</h2>
 			<StackedBars
 				label="Cost each day"
@@ -676,5 +676,40 @@
 		gap: 6px;
 		text-align: center;
 		padding-top: 4px;
+	}
+	@media (min-width: 960px) {
+		main.wide {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+			align-items: start;
+		}
+		main.wide > header,
+		main.wide > .empty,
+		main.wide > footer {
+			grid-column: 1 / -1;
+		}
+		main.wide > footer {
+			grid-row: 5;
+		}
+		main.wide > .month {
+			grid-column: 1;
+			grid-row: 2;
+		}
+		main.wide > .days-card {
+			grid-column: 2;
+			grid-row: 2;
+		}
+		main.wide > .recent {
+			grid-column: 1;
+			grid-row: 3;
+		}
+		main.wide > .always-on {
+			grid-column: 1;
+			grid-row: 4;
+		}
+		main.wide > .months {
+			grid-column: 2;
+			grid-row: 3 / span 2;
+		}
 	}
 </style>
