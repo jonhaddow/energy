@@ -2,7 +2,7 @@ import { dayTotals, lastWholeDay, readingRange } from '#lib/server/day.ts';
 import { fuelMonths, syncInfo } from '#lib/server/usage.ts';
 import { allTariffs } from '#lib/server/tariffs.ts';
 import { dailyDegreeDays } from '#lib/server/weather.ts';
-import { dayOf, ukHour } from '#lib/dates.ts';
+import { dayOf } from '#lib/dates.ts';
 import { addMonths } from '#lib/usage.ts';
 import { home } from '#lib/home.ts';
 import { byFuel } from '#lib/fuels.ts';
@@ -17,16 +17,16 @@ export const load: PageServerLoad = async ({ locals }) => {
 		allTariffs(locals.db)
 	]);
 	const newest = lastWholeDay(ranges, 'electricity');
-	if (!newest) return { sync, today, home: null };
-	const { last, lastWhole, whole } = newest;
+	if (!newest) return { sync, home: null };
+	const { lastWhole } = newest;
 
 	// From the first of this month a year before: the comparison, the bars, the
-	// usual day and always-on use; to the newest day, even if it's only partly in.
+	// usual day and always-on use.
 	const from = `${addMonths(lastWhole.slice(0, 7), -12)}-01`;
 	const thisMonth = today.slice(0, 7);
 	const [elecDays, gasDays, months, degreeDays] = await Promise.all([
-		dayTotals(locals.db, 'electricity', from, last),
-		dayTotals(locals.db, 'gas', from, last),
+		dayTotals(locals.db, 'electricity', from, lastWhole),
+		dayTotals(locals.db, 'gas', from, lastWhole),
 		fuelMonths(locals.db, thisMonth),
 		dailyDegreeDays(locals.db, from, lastWhole)
 	]);
@@ -35,12 +35,10 @@ export const load: PageServerLoad = async ({ locals }) => {
 	const gas = ranges.get('gas');
 	return {
 		sync,
-		today,
 		home: home({
 			lastWhole,
 			days: { electricity: kwhByDay(elecDays), gas: kwhByDay(gasDays) },
 			halves: new Map(elecDays.map((d) => [d.day, d])),
-			latest: whole ? null : { day: last, upTo: ukHour(ranges.get('electricity')!.last) + 1 },
 			gasFrom: gas ? dayOf(gas.first) : null,
 			// allTariffs is newest first.
 			prices: byFuel((f) => tariffs.filter((t) => t.fuel === f).toReversed()),

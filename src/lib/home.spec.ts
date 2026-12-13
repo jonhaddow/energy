@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { daysBetween, home, verdict, type HomeInput } from './home.ts';
+import { daysBetween, home, type HomeInput } from './home.ts';
 import type { MonthUse } from './usage.ts';
 import { halfHoursIn } from './dates.ts';
 
@@ -29,7 +29,6 @@ const input = (over: Partial<HomeInput> = {}): HomeInput => ({
 		gas: everyDay('2025-10-01', '2026-11-10', 20)
 	},
 	halves: allHalves('2025-10-01', '2026-11-10'),
-	latest: null,
 	gasFrom: '2025-10-01',
 	prices,
 	months: { electricity: [], gas: [] },
@@ -95,7 +94,7 @@ describe('home', () => {
 		const h = home(input({ gasFrom: null }));
 		expect(h.fuels.gas.now).toBeNull();
 		expect(h.bars[0].gas).toBeNull();
-		expect(h.yesterday.pence).toBe(150);
+		expect(h.usualPence).toBe(150);
 	});
 
 	it('allows for the weather in gas', () => {
@@ -112,14 +111,12 @@ describe('home', () => {
 		expect(home(input({ degreeDays })).weather).toBeNull();
 	});
 
-	it('sets yesterday against the median of the 28 days before', () => {
+	it('computes usual day as the median of the 28 days before', () => {
 		const days = everyDay('2025-10-01', '2026-11-10', 10);
 		days.set('2026-11-10', 30);
 		days.set('2026-11-01', 0); // no readings: left out
 		const h = home(input({ days: { electricity: days, gas: input().days.gas } }));
-		expect(h.yesterday.pence).toBe(350 + 130);
-		expect(h.yesterday.usualPence).toBe(150 + 130);
-		expect(h.yesterday.fuels.electricity).toEqual({ kwh: 30, pence: 350 });
+		expect(h.usualPence).toBe(150 + 130);
 	});
 
 	it('has 30 bars to the newest whole day', () => {
@@ -145,26 +142,9 @@ describe('home', () => {
 		const h = home(input({ days, halves }));
 		expect(h.bars.at(-2)!.missing).toBe(true);
 		expect(h.bars.find((b) => b.day === '2026-10-19')!.missing).toBe(false);
-		expect(h.yesterday.missing).toBe(3);
-		expect(h.yesterday.fuels.electricity).toEqual({ kwh: 10, pence: 150 });
-		expect(h.yesterday.usualPence).toBe(150 + 130);
+		expect(h.usualPence).toBe(150 + 130);
 		// Their lowest half hour isn't counted for always-on.
 		expect(h.alwaysOn.at(-2)!.watts).toBe(100);
-	});
-
-	it('has the newest day so far, with the standing charge for its hours', () => {
-		const days = input().days;
-		days.electricity.set('2026-11-11', 2);
-		days.gas.set('2026-11-11', 4);
-		const h = home(input({ days, latest: { day: '2026-11-11', upTo: 6 } }));
-		// 2 kWh at 10p + a quarter of 50p; 4 kWh at 5p + a quarter of 30p.
-		expect(h.latest).toEqual({
-			day: '2026-11-11',
-			upTo: 6,
-			fuels: { electricity: 32.5, gas: 27.5 },
-			pence: 60
-		});
-		expect(home(input()).latest).toBeNull();
 	});
 
 	it("has each month's always-on power and its cost a year", () => {
@@ -215,13 +195,5 @@ describe('home', () => {
 			partial: true,
 			lastYear: 4000
 		});
-	});
-});
-
-describe('verdict', () => {
-	it('is about usual within 15%', () => {
-		expect(verdict(110, 100)).toBe('about usual');
-		expect(verdict(120, 100)).toBe('more than usual');
-		expect(verdict(80, 100)).toBe('less than usual');
 	});
 });

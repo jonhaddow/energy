@@ -170,7 +170,7 @@
 			<StackedBars
 				label="Cost each day"
 				formatTick={formatCostTick}
-				reference={h.yesterday.usualPence}
+				reference={h.usualPence}
 				bars={h.bars.map((b, i) => ({
 					key: b.day,
 					name: `${formatDay(b.day)}${b.missing ? ', readings missing' : ''}`,
@@ -184,7 +184,7 @@
 			<p class="legend">
 				<span><span class="key electricity"></span>Electricity</span>
 				<span><span class="key gas"></span>Gas</span>
-				{#if h.yesterday.usualPence}
+				{#if h.usualPence}
 					<span><span class="key usual"></span>Usual</span>
 				{/if}
 				{#if h.bars.some((b) => b.missing)}
