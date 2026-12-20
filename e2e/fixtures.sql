@@ -41,3 +41,7 @@ INSERT INTO reading (fuel, start, day, wh)
 	WITH RECURSIVE h(n) AS (SELECT 0 UNION ALL SELECT n + 1 FROM h WHERE n < 11)
 	SELECT 'electricity', 1768521600 + n * 1800, '2026-01-16', 250 FROM h
 	UNION ALL SELECT 'gas', 1768521600 + n * 1800, '2026-01-16', 1500 FROM h;
+INSERT INTO day_total (fuel, day, wh, real, low_wh)
+	SELECT fuel, day, sum(wh), sum(wh > 0), min(nullif(wh, 0))
+	FROM reading
+	GROUP BY fuel, day;
