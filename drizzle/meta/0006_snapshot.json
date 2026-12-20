@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "bdf53f30-03a8-42c5-916b-9aa0f8392c7e",
+  "id": "eecaf3e6-ce22-4633-afc1-a75250746de0",
   "prevId": "6a55430a-f32d-4afe-8661-4e9285e8d904",
   "tables": {
     "backfill": {
@@ -54,6 +54,13 @@
         },
         "real": {
           "name": "real",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "total": {
+          "name": "total",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,

@@ -1,23 +1,22 @@
-import { asc, count, eq, max, sql, sum } from 'drizzle-orm';
+import { asc, eq, max } from 'drizzle-orm';
 import { halfHoursIn } from '../dates.ts';
 import { byFuel } from '../fuels.ts';
-import { monthHistory, reading, syncStatus, tariff, type Fuel } from './db/schema.ts';
+import { dayTotal, monthHistory, syncStatus, tariff, type Fuel } from './db/schema.ts';
 import { monthlyUse, type MeterMonth } from '../usage.ts';
 import type { DB } from './db/index.ts';
 
-/** Both fuels' use and cost month by month, grouped by day in SQL (a year of readings is ~17k rows). */
+/** Both fuels' use and cost month by month, read from the pre-aggregated `day_total` table. */
 export async function fuelMonths(db: DB, thisMonth: string) {
 	const [rows, history, prices] = await Promise.all([
 		db
 			.select({
-				fuel: reading.fuel,
-				day: reading.day,
-				wh: sum(reading.wh).mapWith(Number),
-				real: sql<number>`sum(${reading.wh} > 0)`.mapWith(Number),
-				total: count()
+				fuel: dayTotal.fuel,
+				day: dayTotal.day,
+				wh: dayTotal.wh,
+				real: dayTotal.real,
+				total: dayTotal.total
 			})
-			.from(reading)
-			.groupBy(reading.fuel, reading.day),
+			.from(dayTotal),
 		db
 			.select({ fuel: monthHistory.fuel, month: monthHistory.month, kwh: monthHistory.kwh })
 			.from(monthHistory),
@@ -70,9 +69,9 @@ export async function fuelMonths(db: DB, thisMonth: string) {
 export async function syncInfo(db: DB, fuel: Fuel) {
 	const [[latest], [status]] = await Promise.all([
 		db
-			.select({ day: max(reading.day) })
-			.from(reading)
-			.where(eq(reading.fuel, fuel)),
+			.select({ day: max(dayTotal.day) })
+			.from(dayTotal)
+			.where(eq(dayTotal.fuel, fuel)),
 		db.select().from(syncStatus)
 	]);
 	return { latestDay: latest?.day ?? null, status: status ?? null };

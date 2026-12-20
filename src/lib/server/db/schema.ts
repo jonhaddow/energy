@@ -51,6 +51,7 @@ export const dayTotal = sqliteTable(
 		day: text('day').notNull(),
 		wh: integer('wh').notNull(),
 		real: integer('real').notNull(),
+		total: integer('total').notNull(),
 		lowWh: integer('low_wh')
 	},
 	(t) => [primaryKey({ columns: [t.fuel, t.day] })]
