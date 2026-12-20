@@ -18,7 +18,7 @@ export const actions: Actions = {
 	},
 	location: async ({ request, locals }) => {
 		const name = String((await request.formData()).get('place') ?? '').trim();
-		if (!name) return fail(400, { placeError: 'Type a town' });
+		if (!name || name.length > 100) return fail(400, { placeError: 'Type a town' });
 		const place = await findPlace(name);
 		if (!place) return fail(400, { placeError: `Couldn’t find ${name}` });
 		await saveLocation(locals.db, place);

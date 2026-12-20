@@ -13,7 +13,7 @@ const BASE_C = 15.5;
 const RECENT_DAYS = 10;
 
 async function get<T>(url: string): Promise<T> {
-	const res = await fetch(url);
+	const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
 	if (!res.ok) throw new Error(`Open-Meteo ${new URL(url).pathname} failed (${res.status})`);
 	return res.json() as Promise<T>;
 }
