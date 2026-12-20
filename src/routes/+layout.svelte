@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { LayoutProps } from './$types';
-	import { beforeNavigate, invalidateAll, onNavigate } from '$app/navigation';
+	import { beforeNavigate, onNavigate, refreshAll } from '$app/navigation';
 	import { navigating, updated, page } from '$app/state';
 	// Served with the app (not Google Fonts): no extra connections before text shows.
 	import '@fontsource-variable/space-grotesk';
@@ -18,13 +18,10 @@
 	// the page's data in parallel so fresh numbers don't wait on the version check.
 	function onVisible() {
 		if (document.visibilityState !== 'visible') return;
-		if (data.user) void invalidateAll().catch(() => {});
-		void updated
-			.check()
-			.then((changed) => {
-				if (changed) location.reload();
-			})
-			.catch(() => {});
+		if (data.user) void refreshAll();
+		void updated.check().then((changed) => {
+			if (changed) location.reload();
+		});
 	}
 
 	// A tapped link or Back: if the next page (or day, or fuel) takes over 100ms, this one
