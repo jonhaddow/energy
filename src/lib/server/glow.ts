@@ -16,7 +16,8 @@ export async function signIn(username: string, password: string, f: Fetch = fetc
 	const res = await f(`${API}/auth`, {
 		method: 'POST',
 		headers: { 'content-type': 'application/json', applicationId: APPLICATION_ID },
-		body: JSON.stringify({ username, password })
+		body: JSON.stringify({ username, password }),
+		signal: AbortSignal.timeout(10_000)
 	});
 	const body = (await res.json().catch(() => null)) as { valid?: boolean; token?: string } | null;
 	if (!res.ok || !body?.valid || !body.token)
@@ -37,7 +38,8 @@ export class Glow {
 				'content-type': 'application/json',
 				applicationId: APPLICATION_ID,
 				token: this.token
-			}
+			},
+			signal: AbortSignal.timeout(10_000)
 		});
 		if (!res.ok) throw new GlowError(`Bright ${path.split('?')[0]} failed (${res.status})`);
 		return res.json() as Promise<T>;
