@@ -42,6 +42,21 @@ export const reading = sqliteTable(
 	(t) => [primaryKey({ columns: [t.fuel, t.start] }), index('reading_day_idx').on(t.fuel, t.day)]
 );
 
+/** Pre-aggregated daily totals from `reading`, updated on sync so pages skip scanning half-hourly rows. */
+export const dayTotal = sqliteTable(
+	'day_total',
+	{
+		fuel: text('fuel', { enum: FUELS }).notNull(),
+		/** YYYY-MM-DD (UK date). */
+		day: text('day').notNull(),
+		wh: integer('wh').notNull(),
+		real: integer('real').notNull(),
+		total: integer('total').notNull(),
+		lowWh: integer('low_wh')
+	},
+	(t) => [primaryKey({ columns: [t.fuel, t.day] })]
+);
+
 /**
  * Monthly totals from before the meter data starts: the old Google Sheet,
  * typed in from the Loop app. Readings win for any month they fully cover.

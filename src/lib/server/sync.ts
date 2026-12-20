@@ -1,5 +1,6 @@
-import { and, eq, gt, max, min, sql } from 'drizzle-orm';
+import { eq, inArray, sql } from 'drizzle-orm';
 import { dayOf } from '../dates.ts';
+import { readingBound } from './day.ts';
 import { backfill, reading, syncStatus, type Fuel } from './db/schema.ts';
 import { WINDOW_DAYS, type Glow } from './glow.ts';
 import type { DB } from './db/index.ts';
@@ -31,8 +32,36 @@ export async function saveReadings(db: DB, fuel: Fuel, points: [number, number][
 					set: { wh: sql`case when excluded.wh > 0 then excluded.wh else ${reading.wh} end` }
 				})
 		);
-	if (inserts.length) await db.batch(inserts as [(typeof inserts)[0], ...typeof inserts]);
+	if (inserts.length) {
+		const days = [...new Set(rows.map((r) => r.day))];
+		const batch = [...inserts, ...dayTotalUpserts(db, fuel, days)];
+		await db.batch(batch as [(typeof batch)[0], ...typeof batch]);
+	}
 	return rows;
+}
+
+/** Builds atomic `INSERT ... SELECT ... ON CONFLICT` statements to recompute `day_total` from `reading`. */
+export function dayTotalUpserts(db: DB, fuel: Fuel, days: string[]) {
+	const stmts = [];
+	// D1 takes at most 100 bound values per query (1 for fuel + days).
+	for (let i = 0; i < days.length; i += 90) {
+		const chunk = days.slice(i, i + 90);
+		stmts.push(
+			db.run(sql`
+				INSERT INTO day_total (fuel, day, wh, real, total, low_wh)
+				SELECT fuel, day, sum(wh), sum(wh > 0), count(*), min(nullif(wh, 0))
+				FROM reading
+				WHERE fuel = ${fuel} AND ${inArray(reading.day, chunk)}
+				GROUP BY fuel, day
+				ON CONFLICT (fuel, day) DO UPDATE SET
+					wh = excluded.wh,
+					real = excluded.real,
+					total = excluded.total,
+					low_wh = excluded.low_wh
+			`)
+		);
+	}
+	return stmts;
 }
 
 /**
@@ -40,11 +69,7 @@ export async function saveReadings(db: DB, fuel: Fuel, points: [number, number][
  * history is all in, a couple of windows further back.
  */
 async function syncFuel(db: DB, glow: Glow, fuel: Fuel, resourceId: string, now: number) {
-	const real = and(eq(reading.fuel, fuel), gt(reading.wh, 0));
-	const [{ last }] = await db
-		.select({ last: max(reading.start) })
-		.from(reading)
-		.where(real);
+	const last = await readingBound(db, fuel, 'last');
 	let added = 0;
 
 	// Forward: from the last real reading (or 30 days back, the first time) to now.
@@ -62,10 +87,7 @@ async function syncFuel(db: DB, glow: Glow, fuel: Fuel, resourceId: string, now:
 	if (done) return added;
 	// Back from the first real reading. None yet (Bright hasn't the meter's
 	// data from the DCC yet): an empty window wouldn't mean the history's start.
-	const [{ first }] = await db
-		.select({ first: min(reading.start) })
-		.from(reading)
-		.where(real);
+	const first = await readingBound(db, fuel, 'first');
 	if (first === null) return added;
 	let to = first;
 	for (let i = 0; i < BACKFILL_WINDOWS; i++) {

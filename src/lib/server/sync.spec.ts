@@ -88,6 +88,42 @@ describe('sync', () => {
 		expect(updated.wh).toBe(750);
 	});
 
+	it('keeps day_total in sync when readings are saved, including gaps and revisions', async () => {
+		const { dayTotals, readingRange } = await import('./day.ts');
+		const first = Date.UTC(2026, 9, 17, 10) / 1000;
+		const second = first + 1800;
+		const third = first + 3600;
+		await saveReadings(
+			db,
+			'electricity',
+			[
+				[first, 0],
+				[second, 0.25],
+				[third, 0.5]
+			],
+			now
+		);
+		expect(await dayTotals(db, 'electricity', '2026-10-17', '2026-10-17')).toEqual([
+			{ day: '2026-10-17', wh: 750, real: 2, lowWh: 250 }
+		]);
+		// 0 never overwrites a real reading; a revised value updates the total.
+		await saveReadings(
+			db,
+			'electricity',
+			[
+				[second, 0],
+				[third, 0.75]
+			],
+			now
+		);
+		expect(await dayTotals(db, 'electricity', '2026-10-17', '2026-10-17')).toEqual([
+			{ day: '2026-10-17', wh: 1000, real: 2, lowWh: 250 }
+		]);
+		const range = await readingRange(db);
+		expect(range.get('electricity')).toEqual({ first: second, last: third });
+		expect(range.has('gas')).toBe(false);
+	});
+
 	it('keeps syncing gas when electricity fails, and records the error', async () => {
 		const glow = {
 			resources: async () => ({ electricity: 'elec', gas: 'gas' }),

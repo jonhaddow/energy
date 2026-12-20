@@ -1,5 +1,6 @@
-import { and, between, eq, gt, max, min, sql, sum } from 'drizzle-orm';
-import { reading, type Fuel } from './db/schema.ts';
+import { and, asc, between, desc, eq, gt } from 'drizzle-orm';
+import { dayTotal, reading } from './db/schema.ts';
+import { FUELS, type Fuel } from '../fuels.ts';
 import type { DB } from './db/index.ts';
 import { addDays, dayOf, ukHour } from '../dates.ts';
 
@@ -25,32 +26,46 @@ export function lastWholeDay(ranges: Map<Fuel, { first: number; last: number }>,
 	return { last, lastWhole: whole ? last : addDays(last, -1), whole };
 }
 
+/** A fuel's first or last half hour with a real reading (unix seconds), walking the PK index. */
+export async function readingBound(db: DB, fuel: Fuel, edge: 'first' | 'last') {
+	const [row] = await db
+		.select({ start: reading.start })
+		.from(reading)
+		.where(and(eq(reading.fuel, fuel), gt(reading.wh, 0)))
+		.orderBy(edge === 'first' ? asc(reading.start) : desc(reading.start))
+		.limit(1);
+	return row?.start ?? null;
+}
+
 /** Each fuel's first and last half hours with a real reading (unix seconds). */
 export async function readingRange(db: DB) {
-	const rows = await db
-		.select({ fuel: reading.fuel, first: min(reading.start), last: max(reading.start) })
-		.from(reading)
-		.where(gt(reading.wh, 0))
-		.groupBy(reading.fuel);
-	return new Map(rows.map((r) => [r.fuel, { first: r.first!, last: r.last! }]));
+	const entries = await Promise.all(
+		FUELS.map(async (fuel) => {
+			const [first, last] = await Promise.all([
+				readingBound(db, fuel, 'first'),
+				readingBound(db, fuel, 'last')
+			]);
+			return first !== null && last !== null ? ([fuel, { first, last }] as const) : null;
+		})
+	);
+	return new Map(entries.filter((e) => e !== null));
 }
 
 /**
  * A fuel's use day by day from `from` to `to` (YYYY-MM-DD), in watt hours, with
  * how many half hours have a real reading (Bright stores a missing one as 0)
- * and the smallest of those.
+ * and the smallest of those. Reads the pre-aggregated `day_total` table.
  */
 export const dayTotals = (db: DB, fuel: Fuel, from: string, to: string) =>
 	db
 		.select({
-			day: reading.day,
-			wh: sum(reading.wh).mapWith(Number),
-			real: sql<number>`sum(${reading.wh} > 0)`.mapWith(Number),
-			lowWh: sql<number | null>`min(nullif(${reading.wh}, 0))`
+			day: dayTotal.day,
+			wh: dayTotal.wh,
+			real: dayTotal.real,
+			lowWh: dayTotal.lowWh
 		})
-		.from(reading)
-		.where(and(eq(reading.fuel, fuel), between(reading.day, from, to)))
-		.groupBy(reading.day);
+		.from(dayTotal)
+		.where(and(eq(dayTotal.fuel, fuel), between(dayTotal.day, from, to)));
 
 /** A fuel's half hours from `from` to `to` (YYYY-MM-DD, UK days). */
 export const halfHours = (db: DB, fuel: Fuel, from: string, to: string) =>

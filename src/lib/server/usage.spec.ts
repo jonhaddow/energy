@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { testDb } from './test-db.ts';
 import { monthHistory, reading, type Fuel } from './db/schema.ts';
 import { fuelMonths } from './usage.ts';
+import { dayTotalUpserts } from './sync.ts';
 import { dayOf, daysInMonth } from '../dates.ts';
 import type { DB } from './db/index.ts';
 
@@ -31,6 +32,8 @@ async function fillMonth(
 		rows.push({ fuel, start: t, day, wh: whOf(day, i) });
 	}
 	for (let i = 0; i < rows.length; i += 25) await db.insert(reading).values(rows.slice(i, i + 25));
+	const upserts = dayTotalUpserts(db, fuel, [...seen.keys()]);
+	if (upserts.length) await db.batch(upserts as [(typeof upserts)[0], ...typeof upserts]);
 	return seen.size;
 }
 
@@ -81,6 +84,8 @@ describe('fuelMonths', () => {
 		// Drop the afternoon half hours for gas on the last day of November (e.g. gas sync failed mid-day).
 		const cutoff = Date.UTC(2026, 10, 30, 12) / 1000;
 		await db.delete(reading).where(and(eq(reading.fuel, 'gas'), gte(reading.start, cutoff)));
+		const [upsert] = dayTotalUpserts(db, 'gas', ['2026-11-30']);
+		await upsert;
 		const { gas } = await fuelMonths(db, '2026-12');
 		expect(gas[0]).toMatchObject({ month: '2026-11', partial: true });
 	});
