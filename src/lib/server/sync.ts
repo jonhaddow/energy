@@ -1,7 +1,7 @@
 import { eq, inArray, sql } from 'drizzle-orm';
 import { dayOf } from '../dates.ts';
 import { readingBound } from './day.ts';
-import { backfill, reading, syncStatus, type Fuel } from './db/schema.ts';
+import { backfill, dayTotal, reading, syncStatus, type Fuel } from './db/schema.ts';
 import { WINDOW_DAYS, type Glow } from './glow.ts';
 import type { DB } from './db/index.ts';
 
@@ -47,18 +47,25 @@ export function dayTotalUpserts(db: DB, fuel: Fuel, days: string[]) {
 	for (let i = 0; i < days.length; i += 90) {
 		const chunk = days.slice(i, i + 90);
 		stmts.push(
-			db.run(sql`
-				INSERT INTO day_total (fuel, day, wh, real, total, low_wh)
-				SELECT fuel, day, sum(wh), sum(wh > 0), count(*), min(nullif(wh, 0))
-				FROM reading
-				WHERE fuel = ${fuel} AND ${inArray(reading.day, chunk)}
-				GROUP BY fuel, day
-				ON CONFLICT (fuel, day) DO UPDATE SET
-					wh = excluded.wh,
-					real = excluded.real,
-					total = excluded.total,
-					low_wh = excluded.low_wh
-			`)
+			db
+				.insert(dayTotal)
+				.select(
+					sql`
+						SELECT fuel, day, sum(wh), sum(wh > 0), count(*), min(nullif(wh, 0))
+						FROM reading
+						WHERE fuel = ${fuel} AND ${inArray(reading.day, chunk)}
+						GROUP BY fuel, day
+					`
+				)
+				.onConflictDoUpdate({
+					target: [dayTotal.fuel, dayTotal.day],
+					set: {
+						wh: sql`excluded.wh`,
+						real: sql`excluded.real`,
+						total: sql`excluded.total`,
+						lowWh: sql`excluded.low_wh`
+					}
+				})
 		);
 	}
 	return stmts;

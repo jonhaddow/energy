@@ -149,6 +149,23 @@ describe('sync', () => {
 		expect(await db.select().from(backfill)).toHaveLength(1);
 	});
 
+	it('batches day_total upserts cleanly under the Drizzle D1 driver', async () => {
+		const { drizzle } = await import('drizzle-orm/d1');
+		const calls: { sql: string; params: unknown[] }[] = [];
+		const fakeD1 = {
+			prepare: (query: string) => ({
+				bind: (...params: unknown[]) => ({ sql: query, params })
+			}),
+			batch: async (stmts: { sql: string; params: unknown[] }[]) => {
+				calls.push(...stmts);
+				return stmts.map(() => ({ results: [], success: true, meta: {} }));
+			}
+		};
+		const d1Db = drizzle(fakeD1 as unknown as D1Database) as unknown as DB;
+		await saveReadings(d1Db, 'electricity', [[now, 0.5]], now);
+		expect(calls.some((c) => c.sql.includes('insert into "day_total"'))).toBe(true);
+	});
+
 	it('records a failure', async () => {
 		const result = await sync(
 			db,
