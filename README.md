@@ -19,7 +19,7 @@ It pulls half-hourly smart meter readings so you can see whether you're using mo
 ```sh
 npm install
 npm run db:migrate:local
-npx wrangler d1 execute energy --local --command "INSERT INTO user (email, name) VALUES ('you@example.com', 'You')"
+npx wrangler d1 execute household --local --command "INSERT INTO energy_user (email, name) VALUES ('you@example.com', 'You')"
 cp .dev.vars.example .dev.vars
 npm run dev    # the login page has dev-only "Sign in as" buttons
 ```

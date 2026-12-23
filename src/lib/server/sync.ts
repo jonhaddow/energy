@@ -52,7 +52,7 @@ export function dayTotalUpserts(db: DB, fuel: Fuel, days: string[]) {
 				.select(
 					sql`
 						SELECT fuel, day, sum(wh), sum(wh > 0), count(*), min(nullif(wh, 0))
-						FROM reading
+						FROM ${reading}
 						WHERE fuel = ${fuel} AND ${inArray(reading.day, chunk)}
 						GROUP BY fuel, day
 					`

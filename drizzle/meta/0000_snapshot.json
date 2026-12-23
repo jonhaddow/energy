@@ -1,11 +1,11 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "14f06b2b-51f7-49c6-9989-ff490a7e5b66",
+  "id": "ae8df605-b33a-435a-8b29-179ad6b64a1e",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
-    "backfill": {
-      "name": "backfill",
+    "energy_backfill": {
+      "name": "energy_backfill",
       "columns": {
         "fuel": {
           "name": "fuel",
@@ -28,8 +28,106 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
-    "month_history": {
-      "name": "month_history",
+    "energy_day_total": {
+      "name": "energy_day_total",
+      "columns": {
+        "fuel": {
+          "name": "fuel",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "day": {
+          "name": "day",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "wh": {
+          "name": "wh",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "real": {
+          "name": "real",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "total": {
+          "name": "total",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "low_wh": {
+          "name": "low_wh",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "energy_day_total_fuel_day_pk": {
+          "columns": [
+            "fuel",
+            "day"
+          ],
+          "name": "energy_day_total_fuel_day_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "energy_location": {
+      "name": "energy_location",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "latitude": {
+          "name": "latitude",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "longitude": {
+          "name": "longitude",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "energy_month_history": {
+      "name": "energy_month_history",
       "columns": {
         "fuel": {
           "name": "fuel",
@@ -63,19 +161,78 @@
       "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {
-        "month_history_fuel_month_pk": {
+        "energy_month_history_fuel_month_pk": {
           "columns": [
             "fuel",
             "month"
           ],
-          "name": "month_history_fuel_month_pk"
+          "name": "energy_month_history_fuel_month_pk"
         }
       },
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
-    "reading": {
-      "name": "reading",
+    "energy_quote": {
+      "name": "energy_quote",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "electricity_unit_pence": {
+          "name": "electricity_unit_pence",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "electricity_standing_pence": {
+          "name": "electricity_standing_pence",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "gas_unit_pence": {
+          "name": "gas_unit_pence",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "gas_standing_pence": {
+          "name": "gas_standing_pence",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "fixed_until": {
+          "name": "fixed_until",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "energy_reading": {
+      "name": "energy_reading",
       "columns": {
         "fuel": {
           "name": "fuel",
@@ -107,8 +264,8 @@
         }
       },
       "indexes": {
-        "reading_day_idx": {
-          "name": "reading_day_idx",
+        "energy_reading_day_idx": {
+          "name": "energy_reading_day_idx",
           "columns": [
             "fuel",
             "day"
@@ -118,19 +275,19 @@
       },
       "foreignKeys": {},
       "compositePrimaryKeys": {
-        "reading_fuel_start_pk": {
+        "energy_reading_fuel_start_pk": {
           "columns": [
             "fuel",
             "start"
           ],
-          "name": "reading_fuel_start_pk"
+          "name": "energy_reading_fuel_start_pk"
         }
       },
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
-    "session": {
-      "name": "session",
+    "energy_session": {
+      "name": "energy_session",
       "columns": {
         "id": {
           "name": "id",
@@ -155,8 +312,8 @@
         }
       },
       "indexes": {
-        "session_user_idx": {
-          "name": "session_user_idx",
+        "energy_session_user_idx": {
+          "name": "energy_session_user_idx",
           "columns": [
             "user_id"
           ],
@@ -164,10 +321,10 @@
         }
       },
       "foreignKeys": {
-        "session_user_id_user_id_fk": {
-          "name": "session_user_id_user_id_fk",
-          "tableFrom": "session",
-          "tableTo": "user",
+        "energy_session_user_id_energy_user_id_fk": {
+          "name": "energy_session_user_id_energy_user_id_fk",
+          "tableFrom": "energy_session",
+          "tableTo": "energy_user",
           "columnsFrom": [
             "user_id"
           ],
@@ -182,8 +339,8 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
-    "sync_status": {
-      "name": "sync_status",
+    "energy_sync_status": {
+      "name": "energy_sync_status",
       "columns": {
         "id": {
           "name": "id",
@@ -213,8 +370,54 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
-    "user": {
-      "name": "user",
+    "energy_tariff": {
+      "name": "energy_tariff",
+      "columns": {
+        "fuel": {
+          "name": "fuel",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "from": {
+          "name": "from",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "unit_pence": {
+          "name": "unit_pence",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "standing_pence": {
+          "name": "standing_pence",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "energy_tariff_fuel_from_pk": {
+          "columns": [
+            "fuel",
+            "from"
+          ],
+          "name": "energy_tariff_fuel_from_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "energy_user": {
+      "name": "energy_user",
       "columns": {
         "id": {
           "name": "id",
@@ -239,14 +442,38 @@
         }
       },
       "indexes": {
-        "user_email_unique": {
-          "name": "user_email_unique",
+        "energy_user_email_unique": {
+          "name": "energy_user_email_unique",
           "columns": [
             "email"
           ],
           "isUnique": true
         }
       },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "energy_weather_day": {
+      "name": "energy_weather_day",
+      "columns": {
+        "day": {
+          "name": "day",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "mean_c": {
+          "name": "mean_c",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},

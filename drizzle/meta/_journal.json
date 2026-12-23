@@ -5,50 +5,8 @@
     {
       "idx": 0,
       "version": "6",
-      "when": 1792224623160,
-      "tag": "0000_reflective_clea",
-      "breakpoints": true
-    },
-    {
-      "idx": 1,
-      "version": "6",
-      "when": 1792259304531,
-      "tag": "0001_mature_komodo",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "6",
-      "when": 1792313975402,
-      "tag": "0002_busy_serpent_society",
-      "breakpoints": true
-    },
-    {
-      "idx": 3,
-      "version": "6",
-      "when": 1792327492464,
-      "tag": "0003_silly_turbo",
-      "breakpoints": true
-    },
-    {
-      "idx": 4,
-      "version": "6",
-      "when": 1792343503273,
-      "tag": "0004_shallow_marvel_zombies",
-      "breakpoints": true
-    },
-    {
-      "idx": 5,
-      "version": "6",
-      "when": 1792343862238,
-      "tag": "0005_little_excalibur",
-      "breakpoints": true
-    },
-    {
-      "idx": 6,
-      "version": "6",
-      "when": 1797768760401,
-      "tag": "0006_glorious_sally_floyd",
+      "when": 1798040547251,
+      "tag": "0000_init",
       "breakpoints": true
     }
   ]
