@@ -2,7 +2,7 @@
 // for the month_history table. Input: a CSV of fuel,month,kwh,cost_pounds
 // (cost may be blank), kept out of git in private/.
 // Usage: node scripts/history.ts private/history.csv > private/history.sql
-//        npx wrangler d1 execute energy --local --file=private/history.sql   (or --remote)
+//        npx wrangler d1 execute household --local --file=private/history.sql   (or --remote)
 import { readFileSync } from 'node:fs';
 
 const [, , file] = process.argv;
@@ -16,6 +16,6 @@ const values = lines.map((line) => {
 	return `('${fuel}', '${month}', ${Number(kwh)}, ${pence})`;
 });
 console.log(
-	`INSERT INTO month_history (fuel, month, kwh, cost_pence) VALUES\n${values.join(',\n')}\n` +
+	`INSERT INTO energy_month_history (fuel, month, kwh, cost_pence) VALUES\n${values.join(',\n')}\n` +
 		'ON CONFLICT (fuel, month) DO UPDATE SET kwh = excluded.kwh, cost_pence = excluded.cost_pence;'
 );

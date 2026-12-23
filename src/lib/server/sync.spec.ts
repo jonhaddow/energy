@@ -163,7 +163,7 @@ describe('sync', () => {
 		};
 		const d1Db = drizzle(fakeD1 as unknown as D1Database) as unknown as DB;
 		await saveReadings(d1Db, 'electricity', [[now, 0.5]], now);
-		expect(calls.some((c) => c.sql.includes('insert into "day_total"'))).toBe(true);
+		expect(calls.some((c) => c.sql.includes('insert into "energy_day_total"'))).toBe(true);
 	});
 
 	it('records a failure', async () => {

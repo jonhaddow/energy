@@ -11,7 +11,7 @@ Household gas and electricity use, compared year on year. A PWA at https://energ
 - The sheet history (`private/`) is household data: keep it out of git.
 - A slow link dims the page rather than showing a skeleton: the window scrolls here, and SvelteKit records its position after the load, so a shorter page would lose Back's place.
 - Secrets: `GOOGLE_CLIENT_SECRET`, `GLOW_USERNAME` and `GLOW_PASSWORD` (the Bright app login), `SYNC_SECRET` (authenticates the hourly cron).
-- Importing history: save monthly totals as `private/history.csv` (columns `fuel,month,kwh,cost_pounds`), run `npm run db:history`, then `npx wrangler d1 execute energy --remote --file=private/history.sql` (`--local` for dev).
+- Importing history: save monthly totals as `private/history.csv` (columns `fuel,month,kwh,cost_pounds`), run `npm run db:history`, then `npx wrangler d1 execute household --remote --file=private/history.sql` (`--local` for dev).
 
 ## Review focus
 
