@@ -28,8 +28,10 @@ export async function saveReadings(db: DB, fuel: Fuel, points: [number, number][
 				.values(rows.slice(i, i + 25))
 				.onConflictDoUpdate({
 					target: [reading.fuel, reading.start],
-					// Bright returns 0 for missing half hours; never overwrite a real reading with 0.
-					set: { wh: sql`case when excluded.wh > 0 then excluded.wh else ${reading.wh} end` }
+					// Bright returns 0 for missing half hours; never overwrite a real reading with 0,
+					// and skip unchanged rows so D1 doesn't count them as writes.
+					set: { wh: sql`excluded.wh` },
+					setWhere: sql`excluded.wh > 0 and excluded.wh != ${reading.wh}`
 				})
 		);
 	if (inserts.length) {
@@ -64,7 +66,8 @@ export function dayTotalUpserts(db: DB, fuel: Fuel, days: string[]) {
 						real: sql`excluded.real`,
 						total: sql`excluded.total`,
 						lowWh: sql`excluded.low_wh`
-					}
+					},
+					setWhere: sql`excluded.wh != ${dayTotal.wh} or excluded.real != ${dayTotal.real} or excluded.total != ${dayTotal.total} or excluded.low_wh is not ${dayTotal.lowWh}`
 				})
 		);
 	}

@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { testDb } from './test-db.ts';
 import { backfill, reading, syncStatus } from './db/schema.ts';
@@ -86,6 +86,42 @@ describe('sync', () => {
 		await saveReadings(db, 'electricity', [[now, 0.75]], now);
 		const [updated] = await db.select().from(reading);
 		expect(updated.wh).toBe(750);
+	});
+
+	it('skips DB writes when refetched readings and day totals are unchanged', async () => {
+		const totalChanges = async () =>
+			(await db.all<{ n: number }>(sql`select total_changes() as n`))[0].n;
+		const points: [number, number][] = [
+			[now - 1800, 0],
+			[now, 0.5]
+		];
+		await saveReadings(db, 'electricity', points, now);
+
+		const before = await totalChanges();
+		// Same values (including 0 over 0) and 0 over a real reading should write 0 rows.
+		await saveReadings(
+			db,
+			'electricity',
+			[
+				[now - 1800, 0],
+				[now, 0.5]
+			],
+			now
+		);
+		await saveReadings(db, 'electricity', [[now, 0]], now);
+		expect(await totalChanges()).toBe(before);
+
+		// Filling the 0 gap writes only that reading + its day_total (2 rows).
+		await saveReadings(
+			db,
+			'electricity',
+			[
+				[now - 1800, 0.25],
+				[now, 0.5]
+			],
+			now
+		);
+		expect(await totalChanges()).toBe(before + 2);
 	});
 
 	it('keeps day_total in sync when readings are saved, including gaps and revisions', async () => {
