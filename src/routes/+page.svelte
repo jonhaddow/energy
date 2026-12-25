@@ -1,16 +1,14 @@
 <script lang="ts">
 	import type { PageProps } from './$types';
 	import StackedBars from '#lib/components/StackedBars.svelte';
-	import { MONTHS, daysInMonth, formatDay } from '#lib/dates.ts';
-	import { formatPence, formatPounds, formatPercent } from '#lib/format.ts';
+	import { MONTHS, daysInMonth, formatDay, formatMonth } from '#lib/dates.ts';
+	import { formatPence, formatPounds, formatPercent, formatWatts } from '#lib/format.ts';
 	import type { Use } from '#lib/home.ts';
 	import { FUELS, type ByFuel } from '#lib/fuels.ts';
 
 	let { data }: PageProps = $props();
 
 	const names = { electricity: 'Electricity', gas: 'Gas' };
-	const monthName = new Intl.DateTimeFormat('en-GB', { month: 'long', timeZone: 'UTC' });
-	const longMonth = (month: string) => monthName.format(new Date(`${month}-15T12:00:00Z`));
 	const shortMonth = (month: string) => MONTHS[Number(month.slice(5, 7)) - 1];
 	const sum = (xs: (number | null)[]) => xs.reduce<number>((s, x) => s + (x ?? 0), 0);
 
@@ -57,7 +55,6 @@
 	let pickedOn = $state<string>();
 	const onMonths = $derived(h?.alwaysOn.filter((m) => m.watts !== null) ?? []);
 	const on = $derived(onMonths.find((m) => m.month === pickedOn) ?? onMonths.at(-1));
-	const watts = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 0 });
 	const formatCostTick = (p: number) => (p % 100 === 0 ? formatPounds(p) : formatPence(p));
 
 	const fuelEntries = (fuels: ByFuel<number | null>) =>
@@ -100,7 +97,7 @@
 		{#if top}
 			<section class="card month">
 				<div class="card-top">
-					<h2>{longMonth(h.month)}{top.whole ? '' : ' so far'}</h2>
+					<h2>{formatMonth(h.month)}{top.whole ? '' : ' so far'}</h2>
 					{#if top.dailyPence !== null}
 						<span class="meta muted">
 							{top.whole ? '' : `Day ${top.upTo}/${top.totalDays} · `}{formatPence(
@@ -199,8 +196,8 @@
 				<h2>Always on</h2>
 				<div class="caption">
 					<p>
-						<b>{longMonth(on.month)} {on.month.slice(0, 4)}{on.partial ? ' so far' : ''}</b>
-						<span class="stat">{watts.format(on.watts!)} W</span>
+						<b>{formatMonth(on.month)} {on.month.slice(0, 4)}{on.partial ? ' so far' : ''}</b>
+						<span class="stat">{formatWatts(on.watts!)}</span>
 					</p>
 					{#if on.yearPence !== null}
 						<p class="muted">about {formatPounds(on.yearPence)} a year</p>
@@ -208,14 +205,14 @@
 				</div>
 				<StackedBars
 					label="Always-on power each month"
-					formatTick={(v: number) => `${watts.format(v)} W`}
+					formatTick={formatWatts}
 					selected={on.month}
 					onselect={(m: string) => {
 						pickedOn = m;
 					}}
 					bars={onMonths.map((m) => ({
 						key: m.month,
-						name: `${longMonth(m.month)} ${m.month.slice(0, 4)}, ${watts.format(m.watts!)} W`,
+						name: `${formatMonth(m.month)} ${m.month.slice(0, 4)}, ${formatWatts(m.watts!)}`,
 						label: shortMonth(m.month).slice(0, 1),
 						electricity: m.watts,
 						gas: null,
@@ -244,7 +241,7 @@
 				<div class="caption">
 					<p>
 						<b>
-							{longMonth(month.month)}
+							{formatMonth(month.month)}
 							{month.month.slice(0, 4)}{month.partial ? ' so far' : ''}
 						</b>
 						<span class="stat">{formatPounds(monthTotal)}</span>
@@ -277,7 +274,7 @@
 					}}
 					bars={months.map((m) => ({
 						key: m.month,
-						name: `${longMonth(m.month)} ${m.month.slice(0, 4)}`,
+						name: `${formatMonth(m.month)} ${m.month.slice(0, 4)}`,
 						label: shortMonth(m.month).slice(0, 1),
 						electricity: m.electricity,
 						gas: m.gas,

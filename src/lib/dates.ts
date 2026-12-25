@@ -4,6 +4,7 @@
 // about 10 ms of CPU per request.
 const ukDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }); // YYYY-MM-DD
 const shortMonth = new Intl.DateTimeFormat('en-GB', { month: 'short', timeZone: 'UTC' });
+const longMonth = new Intl.DateTimeFormat('en-GB', { month: 'long', timeZone: 'UTC' });
 const dayLabel = new Intl.DateTimeFormat('en-GB', {
 	weekday: 'short',
 	day: 'numeric',
@@ -23,6 +24,9 @@ export const MONTHS = Array.from({ length: 12 }, (_, i) =>
 /** "Fri 16 Oct" for 2026-10-16. */
 export const formatDay = (day: string) =>
 	dayLabel.format(new Date(`${day}T12:00:00Z`)).replace(',', '');
+
+/** "October" for 2026-10. */
+export const formatMonth = (month: string) => longMonth.format(new Date(`${month}-15T12:00:00Z`));
 
 /** "Sep 2026", "Jan–Sep 2026" or "Oct 2025 – Sep 2026" for two YYYY-MMs. */
 export function formatMonths(from: string, to: string) {

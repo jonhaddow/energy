@@ -14,6 +14,9 @@ const poundsAndPence = new Intl.NumberFormat('en-GB', { style: 'currency', curre
 /** "1,234 kWh" */
 export const formatKwh = (kwh: number) => `${whole.format(kwh)} kWh`;
 
+/** "240 W" */
+export const formatWatts = (watts: number) => `${whole.format(watts)} W`;
+
 /** "8.4 kWh": a day or an hour's use. */
 export const formatSmallKwh = (kwh: number) => `${tenths.format(kwh)} kWh`;
 
