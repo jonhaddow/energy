@@ -27,7 +27,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 	const [elecDays, gasDays, months, degreeDays] = await Promise.all([
 		dayTotals(locals.db, 'electricity', from, lastWhole),
 		dayTotals(locals.db, 'gas', from, lastWhole),
-		fuelMonths(locals.db, thisMonth),
+		fuelMonths(locals.db, thisMonth, tariffs),
 		dailyDegreeDays(locals.db, from, lastWhole)
 	]);
 	const kwhByDay = (rows: { day: string; wh: number }[]) =>

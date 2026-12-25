@@ -89,4 +89,22 @@ describe('fuelMonths', () => {
 		const { gas } = await fuelMonths(db, '2026-12');
 		expect(gas[0]).toMatchObject({ month: '2026-11', partial: true });
 	});
+
+	it('uses pre-fetched tariffs regardless of order without querying the tariff table', async () => {
+		await db
+			.insert(monthHistory)
+			.values({ fuel: 'electricity', month: '2026-11', kwh: 300, costPence: null });
+		// Pass newest-first (matching allTariffs) with an empty tariff table in D1.
+		const { electricity } = await fuelMonths(db, '2026-12', [
+			{ fuel: 'electricity', from: '2026-11-16', unitPence: 30, standingPence: 60 },
+			{ fuel: 'electricity', from: '2026-11-01', unitPence: 20, standingPence: 50 }
+		]);
+		// 15 days @ (10 kWh * 20p + 50p) + 15 days @ (10 kWh * 30p + 60p) = 3750 + 5400 = 9150
+		expect(electricity[0]).toMatchObject({
+			month: '2026-11',
+			kwh: 300,
+			pence: 9150,
+			partial: false
+		});
+	});
 });
