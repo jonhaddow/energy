@@ -1,3 +1,8 @@
+<script module lang="ts">
+	const monthName = new Intl.DateTimeFormat('en-GB', { month: 'long', timeZone: 'UTC' });
+	const watts = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 0 });
+</script>
+
 <script lang="ts">
 	import type { PageProps } from './$types';
 	import StackedBars from '#lib/components/StackedBars.svelte';
@@ -9,7 +14,6 @@
 	let { data }: PageProps = $props();
 
 	const names = { electricity: 'Electricity', gas: 'Gas' };
-	const monthName = new Intl.DateTimeFormat('en-GB', { month: 'long', timeZone: 'UTC' });
 	const longMonth = (month: string) => monthName.format(new Date(`${month}-15T12:00:00Z`));
 	const shortMonth = (month: string) => MONTHS[Number(month.slice(5, 7)) - 1];
 	const sum = (xs: (number | null)[]) => xs.reduce<number>((s, x) => s + (x ?? 0), 0);
@@ -57,7 +61,6 @@
 	let pickedOn = $state<string>();
 	const onMonths = $derived(h?.alwaysOn.filter((m) => m.watts !== null) ?? []);
 	const on = $derived(onMonths.find((m) => m.month === pickedOn) ?? onMonths.at(-1));
-	const watts = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 0 });
 	const formatCostTick = (p: number) => (p % 100 === 0 ? formatPounds(p) : formatPence(p));
 
 	const fuelEntries = (fuels: ByFuel<number | null>) =>

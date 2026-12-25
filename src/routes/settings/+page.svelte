@@ -1,10 +1,15 @@
+<script module lang="ts">
+	const penceFormat = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 3 });
+	const pence = (p: number) => `${penceFormat.format(p)}p`;
+</script>
+
 <script lang="ts">
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import Toast from '#lib/components/Toast.svelte';
 	import type { PageProps } from './$types';
 	import type { SubmitFunction } from '$app/forms';
 	import { enhance } from '$app/forms';
-	import { formatDate } from '#lib/dates.ts';
+	import { dayOf, formatDate } from '#lib/dates.ts';
 	import { createConfirm, createToast } from '#lib/feedback.svelte.ts';
 	import { removing } from '#lib/removing.svelte.ts';
 	import { THEME_COLOURS, THEMES, themeOf, type Theme } from '#lib/theme.ts';
@@ -21,8 +26,7 @@
 	] as const;
 	const themeLabels: Record<Theme, string> = { system: 'System', light: 'Light', dark: 'Dark' };
 
-	const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
-	const pence = (p: number) => `${p.toLocaleString('en-GB', { maximumFractionDigits: 3 })}p`;
+	const today = dayOf(Date.now() / 1000);
 
 	let theme = $derived(data.theme);
 	let showAdd = $state<boolean | null>(null);
