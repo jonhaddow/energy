@@ -4,9 +4,10 @@ import { byFuel } from '../fuels.ts';
 import { dayTotal, monthHistory, syncStatus, tariff, type Fuel } from './db/schema.ts';
 import { monthlyUse, type MeterMonth } from '../usage.ts';
 import type { DB } from './db/index.ts';
+import type { Tariff } from './tariffs.ts';
 
 /** Both fuels' use and cost month by month, read from the pre-aggregated `day_total` table. */
-export async function fuelMonths(db: DB, thisMonth: string) {
+export async function fuelMonths(db: DB, thisMonth: string, tariffs?: Tariff[]) {
 	const [rows, history, prices] = await Promise.all([
 		db
 			.select({
@@ -20,7 +21,9 @@ export async function fuelMonths(db: DB, thisMonth: string) {
 		db
 			.select({ fuel: monthHistory.fuel, month: monthHistory.month, kwh: monthHistory.kwh })
 			.from(monthHistory),
-		db.select().from(tariff).orderBy(asc(tariff.from))
+		tariffs
+			? [...tariffs].sort((a, b) => a.from.localeCompare(b.from))
+			: db.select().from(tariff).orderBy(asc(tariff.from))
 	]);
 
 	// Bright stores missing readings as 0. Electricity is never really 0, so a day
